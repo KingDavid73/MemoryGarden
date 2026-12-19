@@ -342,7 +342,7 @@ function renderThreadList() {
     title.textContent = thread.title;
     const meta = document.createElement("span");
     const entryCount = thread.entries.length;
-    meta.textContent = `Tended ${formatDate(thread.updatedAt)} · ${entryCount} ${
+    meta.textContent = entryCount === 0 ? `Planted ${formatDate(thread.createdAt)}` : `Tended ${formatDate(thread.updatedAt)} · ${entryCount} ${
       entryCount === 1 ? "entry" : "entries"
     }`;
     copy.append(title, meta);
@@ -427,6 +427,7 @@ function renderEditor(thread, initialPrompt) {
     ? `Sprig suggests: ${initialPrompt}`
     : "Let the thought arrive as it is…";
   elements.tagEditor.hidden = true;
+  elements.tagsToggle.setAttribute("aria-expanded", "false");
   const editable = thread.status === "active" && thread.gardenId === state.activeGardenId;
   elements.threadActions.hidden = !editable;
   elements.entryForm.hidden = !editable;
@@ -752,7 +753,8 @@ async function requestSuggestion(immediate = false) {
 function typeSuggestion(text, immediate = false) {
   suggestionText = text;
   window.clearInterval(typeTimer);
-  if (immediate) {
+  elements.birdMessage.parentElement.dataset.prompt = text;
+  if (immediate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     elements.birdMessage.textContent = text;
     elements.speechCard.classList.add("done");
     return;
@@ -874,6 +876,7 @@ function bindEvents() {
       ? Math.min(.78, stage.clientWidth / 830)
       : Math.min(1, stage.clientWidth / 900, Math.max(.72, (window.innerHeight - 294) / 560));
     stage.style.setProperty("--board-scale", scale);
+    if (elements.threadDialog.open) resizeThreadTitle();
   }
   fitBoard();
   window.addEventListener("resize", fitBoard);
@@ -913,6 +916,7 @@ function bindEvents() {
   elements.threadTitle.addEventListener("input", resizeThreadTitle);
   elements.tagsToggle.addEventListener("click", () => {
     elements.tagEditor.hidden = !elements.tagEditor.hidden;
+    elements.tagsToggle.setAttribute("aria-expanded", String(!elements.tagEditor.hidden));
   });
   elements.addTagButton.addEventListener("click", addTag);
   elements.tagInput.addEventListener("keydown", (event) => {

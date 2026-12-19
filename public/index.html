@@ -10,7 +10,7 @@
     />
     <title>Memory Garden</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=24" />
+    <link rel="stylesheet" href="./styles.css?v=25" />
   </head>
   <body>
     <div class="page-texture" aria-hidden="true"></div>
@@ -70,7 +70,7 @@
             <button type="button" id="another" aria-label="Next suggestion" title="Next suggestion">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>
             </button>
-            <p id="bird-message" aria-live="polite"></p>
+            <p><span id="bird-message" aria-live="polite"></span></p>
             <button id="use-prompt-button" type="button">Write about this</button>
           </div>
           <button
@@ -130,9 +130,8 @@
               <strong id="thread-growth-label">A new seed</strong>
             </div>
           </div>
-          <button class="options-button" id="tags-toggle" type="button">
+          <button class="options-button" id="tags-toggle" type="button" aria-controls="tag-editor" aria-expanded="false">
             Themes & tags
-            <span aria-hidden="true">⌄</span>
           </button>
           <div class="tag-editor" id="tag-editor" hidden>
             <p>
@@ -251,6 +250,6 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="./suggestions.js?v=22"></script>
-    <script src="./app.js?v=23"></script>
+    <script src="./app.js?v=25"></script>
   </body>
 </html>
