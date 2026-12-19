@@ -1,4 +1,52 @@
 const writingPrompts = [
+  "What sound would you put on a recording of today?",
+  "Which ordinary object has a story only you know?",
+  "What did you do with an unexpected five minutes?",
+  "Where did the light fall this morning?",
+  "Which part of your day would you slow down?",
+  "What was the first thing you noticed when you got home?",
+  "Which smell brings back a place you haven’t seen in years?",
+  "What would a photograph of your afternoon leave out?",
+  "What would you like to ask someone who knew you as a kid?",
+  "Who taught you a habit you still have?",
+  "Which compliment do you still remember?",
+  "Who would enjoy hearing about a small win today?",
+  "When did you feel understood this week?",
+  "What did someone show you without saying a word?",
+  "What would you put in a postcard to an old friend?",
+  "Whose way of seeing things surprised you?",
+  "What would you build with a free afternoon and things at hand?",
+  "What’s the roughest version of an idea you’d like to try?",
+  "Which part of a hobby do you enjoy even when it goes badly?",
+  "What skill would you enjoy teaching a beginner?",
+  "When did you last lose track of time?",
+  "Which unfinished idea still makes you curious?",
+  "What did a mistake help you figure out?",
+  "What would you try if nobody saw the result?",
+  "What did you put down today that can wait until tomorrow?",
+  "Where did you find a moment of quiet?",
+  "Which small decision took a surprising amount of effort?",
+  "What would you happily do less often?",
+  "Which part of your routine could use a little help?",
+  "What would make a difficult task easier to start?",
+  "When did you notice yourself relaxing today?",
+  "What would you do with an hour that belonged only to you?",
+  "What do you remember about a kitchen you grew up around?",
+  "What did you collect when you were younger?",
+  "Which walk could you still trace from memory?",
+  "What everyday luxury would your younger self find amazing?",
+  "What did you once find hard that now comes naturally?",
+  "What did you used to imagine this year would look like?",
+  "Which tradition would you like to bring back?",
+  "What’s a tiny detail you remember from a big day?",
+  "What would you like to see out your window a year from now?",
+  "What could you put on the calendar just for fun?",
+  "What would you like to know by next weekend?",
+  "What’s worth another attempt with a different approach?",
+  "Which decision might get easier with a little time?",
+  "What would be a good enough ending to this week?",
+  "What could you leave ready for your future self?",
+  "Which part of today would you like to repeat?",
   "What gave you a little energy today?",
   "What would you like to remember about today?",
   "What small thing are you curious about right now?",
@@ -49,40 +97,68 @@ function journalContext(state) {
   };
 }
 
-// Local rules use dates and entry counts only; they never infer feelings from writing.
+// Count local calendar days, including across daylight saving transitions.
+function dayNumber(value) {
+  const d = new Date(value);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+}
+
 function gardenSuggestions(state, now = Date.now()) {
-  const day = 86400000;
-  const age = (date) => Math.max(0, Math.floor((now - Date.parse(date)) / day));
-  const garden = state.gardens.find((item) => item.id === state.activeGardenId);
-  const threads = state.threads.filter((item) => item.gardenId === garden.id && item.status === "active");
-  const written = threads.filter((item) => item.entries.length);
-  const allWritten = state.threads.filter((item) => item.gardenId === garden.id && item.status !== "removed" && item.entries.length);
-  const suggestions = [];
-  const add = (kind, text, label, threadId = null) => suggestions.push({ kind, text, label, threadId });
-  if (allWritten.length && age(garden.createdAt) >= 90) {
-    add("season", "This garden has held a whole season of thoughts. Would you like to preserve it as a tree ring and begin again?", "Review this season");
+  const today = dayNumber(now);
+  const garden = state.gardens.find(g => g.id === state.activeGardenId);
+  const current = state.threads.filter(t => t.gardenId === garden.id && t.status !== "removed");
+  const plants = current.filter(t => t.status === "active");
+  const written = plants.filter(t => t.entries.length).map(t => ({
+    id: t.id, count: t.entries.length,
+    days: Math.max(0, today - dayNumber(t.entries.at(-1).createdAt)),
+    name: t.title.length > 26 ? t.title.slice(0, 25).trimEnd() + "…" : t.title,
+  })).sort((a,b) => b.days - a.days);
+  const daysWritten = new Set(current.flatMap(t => t.entries.map(e => dayNumber(e.createdAt))));
+  const nudges = [];
+  const add = (kind, text, label, threadId = null) => nudges.push({kind, text, label, threadId});
+  const season = (text) => add("season", text, "Review this season");
+  const revisit = (t, text) => add("revisit", text, "Revisit this thought", t.id);
+  const oldest = written[0];
+  const full = plants.length >= 7;
+  if (daysWritten.size && !plants.length) {
+    season("The last plant is harvested. Would you like to keep this garden as a tree ring?");
+  } else if (daysWritten.size && today - dayNumber(garden.createdAt) >= 90) {
+    season(`You wrote on ${daysWritten.size} ${daysWritten.size === 1 ? "day" : "days"} this season. Ready to start a fresh garden?`);
   }
-  for (const thread of [...written].sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))) {
-    const days = age(thread.entries.at(-1).createdAt);
-    if (days >= 7) {
-      add("revisit", `It has been ${days} days since you tended “${thread.title}”. What has changed, or stayed with you?`, "Revisit this thought", thread.id);
-    }
-    if ((thread.entries.length >= 4 && days >= 3) || days >= 30) {
-      add("harvest", `Does “${thread.title}” still have room to grow, or feel ready to harvest? You can keep its memories either way.`, "Review this plant", thread.id);
-    }
+  if (oldest?.days >= 7) {
+    const questions = oldest.days >= 21
+      ? ["What still matters to you about it?", "What would you say to yourself back then?", "What can you see more clearly now?"]
+      : ["What happened next?", "What would you add today?", "Did anything turn out differently?"];
+    revisit(oldest, `“${oldest.name}” · ${oldest.days} days ago. ${questions[today % questions.length]}`);
   }
-  if (threads.length >= 7 && written.length) {
-    add("harvest", "Every bed is planted. Is there a thought you feel ready to harvest, making space for something new?", "Review this plant", written[0].id);
+  const mature = written.find(t => t.days >= 30 || (t.count >= 4 && t.days >= 3));
+  if (mature) add("harvest", `Is “${mature.name}” ready to harvest? You can still read it afterwards.`, "Review this plant", mature.id);
+  const waiting = plants.find(t => !t.entries.length);
+  if (waiting) add("revisit", "One plant is waiting for its first note. What brought you here?", "Write its first note", waiting.id);
+  if (full && !mature) add("list", "Every plot is growing. Which thought could use another note or a harvest?", "Choose a plant");
+  if (!current.length && state.gardens.some(g => g.archivedAt)) {
+    add("plant", "What would you like to carry from the last garden into this one?", "Write about this");
   }
-  const unfinished = threads.find((item) => !item.entries.length);
-  if (unfinished) add("revisit", "There is a planted thought waiting for its first note. What would you like to give it?", "Write its first note", unfinished.id);
-  if (!threads.length && allWritten.length) {
-    add("season", "Your plants have been harvested. Would you like to gather this garden into a tree ring and start a fresh season?", "Review this season");
+  const recent = written.at(-1);
+  if (recent?.days === 1) revisit(recent, `You wrote about “${recent.name}” yesterday. How does it look after a night’s sleep?`);
+  if (recent?.days >= 2 && recent.days < 7) revisit(recent, `A few days have passed since “${recent.name}”. What’s moved forward?`);
+  if (recent?.days === 0 && recent.count === 4) revisit(recent, `“${recent.name}” is in bloom. How does your first note read to you now?`);
+  if ([...daysWritten].filter(day => day <= today && day > today - 7).length >= 3)
+    add("plant", "You’ve written on several days this week. What keeps coming up?", "Write about this");
+  if (daysWritten.has(today) && new Date(now).getHours() >= 18)
+    add("plant", "Before the day ends, what would you like to add to today’s memories?", "Write about this");
+  for (const t of written.filter(t => t !== oldest && t.days >= 7))
+    revisit(t, `What would you add to “${t.name}” after ${t.days} days?`);
+
+  // A daily starting point and a coprime stride visit all 72 prompts once.
+  const deck = [];
+  for (let i = 0; i < writingPrompts.length; i++) {
+    if (i === 0) deck.push(...nudges.splice(0, 2));
+    else if (i % 3 === 0 && nudges.length) deck.push(nudges.shift());
+    const text = writingPrompts[(today + i * 17) % writingPrompts.length];
+    deck.push({kind: "plant", text, label: full ? "Choose a plant" : "Write about this"});
   }
-  // Keep offering fresh questions even when all beds are occupied.
-  for (const text of writingPrompts) add("plant", text, "Write about this");
-  if (!suggestions.length) add("revisit", "What feels different since your last note?", "Tend this thought", threads[0].id);
-  return suggestions;
+  return deck;
 }
 
 if (typeof module !== "undefined") module.exports = { gardenSuggestions, journalContext, writingPrompts };

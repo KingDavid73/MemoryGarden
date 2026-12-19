@@ -304,7 +304,7 @@ h2 {
   height: 165px;
   opacity: 0.18;
   background-position: center;
-  background-image: url("/assets/sprites/foliage-left.png");
+  background-image: url("./assets/sprites/foliage-left.png");
   background-repeat: no-repeat;
   background-size: contain;
   pointer-events: none;
@@ -316,7 +316,7 @@ h2 {
 
 .leaves-right {
   right: -35px;
-  background-image: url("/assets/sprites/foliage-right.png");
+  background-image: url("./assets/sprites/foliage-right.png");
 }
 
 .garden-board {
@@ -337,13 +337,13 @@ h2 {
   width: 850px;
   height: 535px;
   transform: translateX(-50%);
-  background: url("/assets/sprites/garden-ground-v2.png") center / contain
+  background: url("./assets/sprites/garden-ground-v2.png") center / contain
     no-repeat;
   filter: drop-shadow(0 28px 30px rgba(33, 74, 58, 0.2));
 }
 
 .ring-tree {
-  background-image: url("/assets/sprites/memory-tree-v2.png");
+  background-image: url("./assets/sprites/memory-tree-v2.png");
   background-repeat: no-repeat;
   background-position: center;
   background-size: contain;
@@ -358,7 +358,7 @@ h2 {
   height: 370px;
   border: 0;
   transform: translateX(-50%);
-  background: url("/assets/sprites/memory-tree-v2.png") center / contain
+  background: url("./assets/sprites/memory-tree-v2.png") center / contain
     no-repeat;
   cursor: pointer;
   filter: drop-shadow(0 22px 16px rgba(27, 55, 39, 0.2));
@@ -378,6 +378,7 @@ h2 {
 }
 
 .plots {
+  pointer-events: none;
   position: absolute;
   z-index: 9;
   inset: 0;
@@ -402,10 +403,12 @@ h2 {
 }
 
 .plot::before {
+  pointer-events: auto;
+  clip-path: polygon(50% 4%, 100% 50%, 50% 96%, 0 50%);
   position: absolute;
   inset: 0;
   opacity: 0.96;
-  background-image: url("/assets/sprites/plot-bed-v2.png");
+  background-image: url("./assets/sprites/plot-bed-v2.png");
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -429,6 +432,7 @@ h2 {
 }
 
 .plot-label {
+  pointer-events: auto;
   position: absolute;
   z-index: 30;
   top: 91px;
@@ -458,7 +462,7 @@ h2 {
   width: 105px;
   height: 112px;
   transform: translateX(-50%);
-  background-image: url("/assets/sprites/plant-sheet.png");
+  background-image: url("./assets/sprites/plant-sheet.png");
   background-repeat: no-repeat;
   background-size: 525px 350px;
   filter: drop-shadow(0 9px 5px rgba(22, 54, 38, 0.14));
@@ -494,7 +498,7 @@ h2 {
   width: 92px;
   height: 78px;
   background-position: center;
-  background-image: url("/assets/sprites/wildflowers.png");
+  background-image: url("./assets/sprites/wildflowers.png");
   background-repeat: no-repeat;
   background-size: contain;
   pointer-events: none;
@@ -522,24 +526,30 @@ h2 {
 .bird {
   position: absolute;
   right: 20px;
-  bottom: -98px;
+  top: 100%;
   width: 74px;
   height: 98px;
   border: 0;
   background-color: transparent;
+  cursor: pointer;
+}
+
+.bird::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   background-position: center;
-  background-image: url("/assets/sprites/bird-perched.png");
+  background-image: url("./assets/sprites/bird-perched.png");
   background-repeat: no-repeat;
   background-size: contain;
-  cursor: pointer;
   filter:
     drop-shadow(0 0 1px rgba(21, 53, 42, 0.75))
     drop-shadow(0 9px 7px rgba(32, 61, 42, 0.28));
-  transition: transform 180ms ease;
+  transition: filter 180ms ease;
 }
 
-.bird:hover {
-  transform: rotate(4deg) translateY(-2px);
+.bird:hover::after {
+  filter: drop-shadow(0 5px 6px rgba(21, 53, 42, 0.45));
 }
 
 .speech-card {
@@ -552,15 +562,16 @@ h2 {
   box-shadow: 0 18px 44px rgba(33, 74, 58, 0.14);
 }
 
-.speech-card::after {
+/* Position the tail from Sprig's beak, independent of the prompt height. */
+.bird::before {
   position: absolute;
-  right: 43px;
-  bottom: -15px;
-  width: 34px;
-  height: 26px;
-  transform: rotate(-24deg);
-  background: #fffaf0;
-  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  left: -11px;
+  top: -3px;
+  width: 32px;
+  height: 31px;
+  background: var(--paper);
+  clip-path: polygon(0 0, 100% 0, 81% 100%);
+  pointer-events: none;
   content: "";
 }
 
@@ -735,7 +746,7 @@ dialog::backdrop {
   width: 105px;
   height: 112px;
   transform: translateX(10px);
-  background-image: url("/assets/sprites/plant-sheet.png");
+  background-image: url("./assets/sprites/plant-sheet.png");
   background-repeat: no-repeat;
   background-size: 525px 350px;
   filter: drop-shadow(0 10px 7px rgba(22, 54, 38, 0.16));
@@ -1144,7 +1155,7 @@ dialog::backdrop {
   width: 330px;
   height: 330px;
   border-radius: 22px;
-  background: url("/assets/sprites/tree-rings-v2.png") center / contain no-repeat;
+  background: url("./assets/sprites/tree-rings-v2.png") center / contain no-repeat;
   inset: 50% auto auto 50%;
   transform: translate(-50%, -50%);
   filter: drop-shadow(0 18px 24px rgba(10, 38, 31, 0.3));
@@ -1547,17 +1558,6 @@ dialog::backdrop {
     border-radius: 30px 34px 31px 28px;
   }
 
-  .speech-card::after {
-    right: -14px;
-    bottom: 18px;
-    left: auto;
-    width: 20px;
-    height: 28px;
-    transform: none;
-    background: #fffaf0;
-    clip-path: polygon(0 0, 0 100%, 100% 72%);
-  }
-
   .bird {
     position: relative;
     grid-column: 2;
@@ -1654,4 +1654,171 @@ dialog::backdrop {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+[hidden] { display: none !important; }
+.speech-card p, .entry p, .ring-threads button, #reflection { overflow-wrap: anywhere; }
+.settings { margin-top: 22px; border-top: 1px solid #214a3a33; padding-top: 16px; font-size: 14px; line-height: 1.55; }
+.settings summary, .settings label { cursor: pointer; font-weight: 700; }
+.settings label { display: block; margin-top: 16px; }
+.settings .confirm-actions { flex-wrap: wrap; justify-content: flex-start; }
+.settings button { color: var(--forest); background: var(--mint); border-radius: 22px; padding: 10px 14px; }
+#reflection { white-space: pre-line; }
+.topbar, .app-shell {
+  width: min(1120px, 92%);
+}
+.topbar {
+  padding: 14px 0;
+  border-bottom: 1px solid #214a3a24;
+}
+.app-shell { padding: 22px 0 16px; }
+.garden-heading { padding: 0; align-items: center; gap: 12px; }
+.garden-heading > div { min-width: 0; }
+.garden-heading h1 {
+  display: block;
+  font-size: clamp(25px, 3vw, 38px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.eyebrow, .speech-kicker { color: #a3472e; }
+.garden-count {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 11px 9px 15px;
+  background: #fffaf08c;
+  border: 1px solid #214a3a30;
+  border-radius: 30px;
+}
+.garden-count span { font-size: 13px; text-transform: none; letter-spacing: 0; }
+.garden-count strong {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  background: var(--mint);
+  border-radius: 50%;
+  font: 700 12px system-ui;
+}
+.garden-stage {
+  container-type: inline-size;
+  min-height: 0;
+  margin: 8px 0 0;
+  padding: 54px 0 0;
+}
+.garden-board {
+  position: relative;
+  left: 50%;
+  top: auto;
+  bottom: auto;
+  transform: translateX(-50%);
+  zoom: var(--board-scale, .8);
+}
+.garden-hint {
+  position: relative;
+  left: auto;
+  transform: none;
+  margin: 16px auto 0;
+  font-size: 13px;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+#plot-hint { color: var(--forest); margin: 0; }
+.helper {
+  top: 0;
+  right: 0;
+  width: 290px;
+  /* Shadow the combined silhouette so the tail has no seam at its base. */
+  filter: drop-shadow(0 1px 1px #214a3a16) drop-shadow(0 12px 16px #214a3a12);
+}
+.speech-card {
+  border: 0;
+  border-radius: 28px;
+  padding: 20px 24px;
+  background: var(--paper);
+  box-shadow: none;
+}
+.speech-card p { font-size: 16px; margin: 10px 0 12px; }
+.speech-kicker { font-size: 10px; }
+.speech-card button { font-size: 13px; }
+#another {
+  position: absolute;
+  top: 9px;
+  right: 11px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+}
+#another:hover { background: var(--mint); }
+.plot.empty::after {
+  background: var(--paper);
+  color: var(--forest);
+  border: 0;
+  box-shadow: 0 2px 6px #48251342;
+  font: 500 21px/1 system-ui;
+}
+.thread-title { min-height: 1.2em; padding: 0; margin: 8px 0 14px; }
+.thread-header { padding-right: 0; }
+.thread-header .eyebrow { padding-right: 42px; }
+.thread-plant-portrait.growth-stage-1 { --portrait-height: 64px; --portrait-width: 245px; }
+.growth-stage-1:not(.dormant) .thread-plant-art { transform: translateY(-12px); margin-right: -19px; }
+.thread-plant-portrait > div span { color: #94472f; font-size: 9px; }
+.thread-plant-portrait > div strong { font-size: 14px; }
+.plant.stage-1:not(.dormant) { transform-origin: 42% 100%; transform: translateX(-50%) scale(1.25); }
+.entry-stream { margin: 22px 0; }
+.entry-stream:empty { margin: 16px 0; }
+.thread-actions { flex-direction: row; margin-top: 16px; justify-content: space-between; }
+.thread-actions button, .options-button, .composer-footer span { font-size: 12px; }
+.entry-composer:focus-within { border-color: var(--sage); }
+.entry-composer textarea:focus-visible { outline: none; }
+@media (max-width: 980px) {
+  .garden-stage { padding: 0; margin-top: 18px; }
+  .helper {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 70px;
+    gap: 10px;
+    align-items: end;
+    margin: auto;
+    width: min(440px,100%);
+    transform: none;
+  }
+  .speech-card { padding: 16px 19px; min-height: 0; }
+  .bird::before {
+    left: -13px;
+    top: 22px;
+    width: 17px;
+    height: 23px;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  .speech-card p { font-size: 15px; min-height: 3em; }
+  #another { top: 6px; right: 6px; }
+  .bird { position: relative; inset: auto; width: 70px; height: 86px; }
+  .garden-hint { font-size: 12px; }
+  .distant-leaves { display: none; }
+}
+@media (max-width: 680px) {
+  .topbar { padding: 10px 0; }
+  .app-shell { padding-top: 16px; }
+  .garden-heading { display: flex; }
+  .garden-heading .eyebrow { margin-bottom: 4px; font-size: 10px; letter-spacing: .1em; }
+  .garden-count { padding: 8px 9px 8px 12px; gap: 6px; }
+  .primary-button.compact { font-size: 12px; }
+  .garden-board { margin-top: clamp(12px, 4svh, 40px); }
+  .plot.empty::after { width: 42px; height: 42px; font-size: 29px; }
+  .plot-label { font-size: 19px; max-width: 155px; }
+  .thread-dialog { padding: 0; }
+  .thread-dialog .close-button { right: 12px; top: 12px; }
+  .thread-paper { padding: 26px 18px 18px; border-radius: 26px; }
+  .composer-footer { gap: 9px; }
+}
+@media (max-width: 370px) {
+  .helper { grid-template-columns: 1fr 54px; }
+  .bird { width: 54px; }
+  .bird::before { top: 23px; }
+  .speech-kicker { font-size: 9px; }
+  .garden-count svg { display: none; }
 }

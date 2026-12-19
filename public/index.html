@@ -9,17 +9,17 @@
       content="An offline-first place to plant thoughts and tend old ones."
     />
     <title>Memory Garden</title>
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="stylesheet" href="/styles.css?v=21" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./styles.css?v=24" />
   </head>
   <body>
     <div class="page-texture" aria-hidden="true"></div>
 
     <header class="topbar">
-      <a class="brand" href="/" aria-label="Memory Garden home">
+      <a class="brand" href="./" aria-label="Memory Garden home">
         <img
           class="brand-mark"
-          src="/assets/sprites/memory-garden-logo-v2.png"
+          src="./assets/sprites/memory-garden-logo-v2.png"
           alt=""
           aria-hidden="true"
         />
@@ -43,21 +43,19 @@
     <main class="app-shell">
       <section class="garden-heading">
         <div>
-          <p class="eyebrow">Late spring · <span id="garden-year"></span></p>
-          <h1 class="visually-hidden" id="garden-name">Your memory garden</h1>
-          <p class="garden-subtitle">
-            Plant a new thought, or tend one that’s still growing.
-          </p>
+          <p class="eyebrow" id="garden-year"></p>
+          <h1 id="garden-name">Your memory garden</h1>
         </div>
         <button
           class="garden-count"
           id="thread-list-button"
           type="button"
           aria-haspopup="dialog"
-          aria-label="Open growing thoughts list"
+          aria-label="Open journal and backups"
         >
+          <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 4h1m3 0h10M2 9h1m3 0h10M2 14h1m3 0h10"/></svg>
+          <span>Journal</span>
           <strong id="thread-count">0</strong>
-          <span>thoughts growing</span>
         </button>
       </section>
 
@@ -69,7 +67,10 @@
         <div class="helper" id="helper">
           <div class="speech-card" id="speech-card">
             <span class="speech-kicker">A thought from Sprig</span>
-            <p id="bird-message"></p>
+            <button type="button" id="another" aria-label="Next suggestion" title="Next suggestion">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>
+            </button>
+            <p id="bird-message" aria-live="polite"></p>
             <button id="use-prompt-button" type="button">Write about this</button>
           </div>
           <button
@@ -97,7 +98,7 @@
 
         <p class="garden-hint">
           <span aria-hidden="true">✦</span>
-          Choose an empty plot to plant a new thought.
+          <span id="plot-hint">Choose an empty plot to plant a thought.</span>
         </p>
       </section>
     </main>
@@ -115,7 +116,7 @@
             id="thread-title"
             class="thread-title"
             maxlength="80"
-            rows="2"
+            rows="1"
             aria-label="Thread title"
           >A new thought</textarea>
           <div class="thread-plant-portrait" id="thread-plant-portrait">
@@ -135,7 +136,7 @@
           </button>
           <div class="tag-editor" id="tag-editor" hidden>
             <p>
-              Sprig notices themes after you write. You can always change them.
+              Add your own themes to find them again in tree rings.
             </p>
             <div id="tag-list" class="tag-list"></div>
             <div class="tag-add">
@@ -145,13 +146,15 @@
           </div>
         </header>
 
+        <button class="options-button" type="button" id="reflect" hidden>Summarize recent notes & ask a follow-up</button>
+        <p class="empty-thread" id="reflection" hidden></p>
         <div class="entry-stream" id="entry-stream"></div>
 
         <form class="entry-composer" id="entry-form">
           <label for="entry-input">What’s on your mind?</label>
           <textarea
             id="entry-input"
-            rows="5"
+            rows="4"
             placeholder="Let the thought arrive as it is…"
             required
           ></textarea>
@@ -162,7 +165,7 @@
         </form>
 
         <div class="thread-actions" id="thread-actions">
-          <button id="harvest-button" type="button">Harvest & archive thread</button>
+          <button id="harvest-button" type="button">Harvest plant</button>
           <button class="danger-text" id="remove-thread-button" type="button">
             Dig up this plant
           </button>
@@ -185,12 +188,19 @@
         <h2>Growing thoughts</h2>
         <p class="thread-list-intro">Choose a plant to continue tending it.</p>
         <div class="thread-list" id="thread-list"></div>
+        <details class="settings">
+          <summary>Journal backups & privacy</summary>
+          <div id="online-settings" hidden>
+            <label><input type="checkbox" id="online" autocomplete="off"> Online Sprig for this session</label>
+            <p>When enabled, OpenRouter receives titles, tags and recent excerpts from this and past gardens for prompts, new notes for tagging, and up to five recent excerpts when you request a summary. Reload to return to offline mode.</p>
+          </div>
         <p>Your journal is saved on this device, in this browser. Clearing site data removes it. Keep a backup to move it elsewhere.</p>
         <div class="confirm-actions">
           <button id="export-journal" type="button">Save JSON backup</button>
           <button id="import-journal" type="button">Load JSON backup</button>
           <input id="journal-file" type="file" accept=".json,application/json" hidden />
         </div>
+        </details>
       </div>
     </dialog>
 
@@ -240,7 +250,7 @@
     </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="/suggestions.js?v=21"></script>
-    <script src="/app.js?v=21"></script>
+    <script src="./suggestions.js?v=22"></script>
+    <script src="./app.js?v=23"></script>
   </body>
 </html>

@@ -4,16 +4,6 @@ const STORE_NAME = "garden-state";
 const STATE_KEY = "main";
 const MAX_PLOTS = 7;
 
-const genericPrompts = [
-  "What thought has been quietly returning to you this week?",
-  "Is there something unfinished that deserves a gentler second look?",
-  "What gave you a small amount of energy today?",
-  "What are you learning about the way you spend your attention?",
-  "Name something you want to remember from this part of your life.",
-  "What feels different now than it did a month ago?",
-  "Is there a question you have been trying to answer too quickly?",
-];
-
 const elements = {
   gardenName: document.querySelector("#garden-name"),
   gardenYear: document.querySelector("#garden-year"),
@@ -65,13 +55,19 @@ let toastTimer = null;
 let stateNormalizationChanged = false;
 let currentSuggestion;
 let suggestionIndex = 0;
+let deckDay;
+let deck;
+let online = false;
+const onlineToggle = document.querySelector("#online");
+const reflect = document.querySelector("#reflect");
+const reflection = document.querySelector("#reflection");
 let suggestionRequest = 0;
 let modelRetryAt = 0;
 let availabilityCheck = null;
 let pendingListPrompt = "";
 
 async function modelAvailable() {
-  if (!navigator.onLine || Date.now() < modelRetryAt) return false;
+  if (!online || !navigator.onLine || Date.now() < modelRetryAt) return false;
   if (!availabilityCheck) {
     availabilityCheck = (async () => {
       try {
@@ -91,7 +87,7 @@ async function modelAvailable() {
 }
 
 async function modelRequest(url, body) {
-  if (!await modelAvailable()) throw new Error("Model unavailable");
+  if (!await modelAvailable() || !online) throw new Error("Model unavailable");
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 5000);
   try {
@@ -189,46 +185,6 @@ function normalizeState(value) {
   return normalized;
 }
 
-function removeVerificationFixture(value) {
-  if (value.verificationFixtureRemoved) return false;
-
-  const syntheticBodies = new Set([
-    "I keep returning to the idea of making more time for drawing and noticing birds in the neighborhood.",
-    "Today I made a tiny sketch and felt more present while doing it.",
-  ]);
-  const fixtureThreads = value.threads.filter(
-    (thread) =>
-      thread.entries.length === 2 &&
-      thread.entries.every((entry) => syntheticBodies.has(entry.body)),
-  );
-  const fixtureThreadIds = new Set(fixtureThreads.map((thread) => thread.id));
-  const fixtureGardenIds = new Set(
-    fixtureThreads.map((thread) => thread.gardenId),
-  );
-
-  value.threads = value.threads.filter(
-    (thread) => !fixtureThreadIds.has(thread.id),
-  );
-  value.gardens = value.gardens.filter(
-    (garden) =>
-      !(
-        fixtureGardenIds.has(garden.id) &&
-        garden.archivedAt &&
-        !value.threads.some((thread) => thread.gardenId === garden.id)
-      ),
-  );
-
-  const currentGarden = value.gardens.find(
-    (garden) => garden.id === value.activeGardenId,
-  );
-  if (currentGarden?.name === "Summer clearing") {
-    currentGarden.name = "Current garden";
-  }
-
-  value.verificationFixtureRemoved = true;
-  return true;
-}
-
 function openDatabase() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -282,8 +238,7 @@ function growthStage(thread) {
 }
 
 function isDormant(thread) {
-  const lastVisit = new Date(thread.updatedAt).getTime();
-  return Date.now() - lastVisit > 1000 * 60 * 60 * 24 * 21;
+  return thread.entries.length > 0 && dayNumber(Date.now()) - dayNumber(thread.entries.at(-1).createdAt) >= 21;
 }
 
 function plantClassName(thread, baseClass) {
@@ -318,7 +273,13 @@ function renderGarden() {
   const garden = activeGarden();
   const threads = activeThreads();
   elements.gardenName.textContent = garden.name;
-  elements.gardenYear.textContent = new Date(garden.createdAt).getFullYear();
+  elements.gardenYear.textContent = new Date().toLocaleDateString(undefined, {
+    weekday: "short", month: "short", day: "numeric", year: "numeric",
+  });
+  document.querySelector("#plot-hint").textContent = threads.length === MAX_PLOTS
+    ? "Choose a plant to tend or harvest."
+    : threads.length ? "Tend a plant or start a thought in an empty plot."
+    : "Choose an empty plot to plant a thought.";
   elements.threadCount.textContent = threads.length;
   elements.plots.replaceChildren();
 
@@ -411,6 +372,7 @@ async function plantThread(plotIndex, initialPrompt = "") {
     tags: [],
     entries: [],
   };
+  if (activeThreads().some(t => t.plotIndex === plotIndex)) return;
   state.threads.push(thread);
   try {
     await saveState();
@@ -420,6 +382,7 @@ async function plantThread(plotIndex, initialPrompt = "") {
     return;
   }
   renderGarden();
+  deck = null;
   openThread(thread.id, initialPrompt);
 }
 
@@ -437,6 +400,17 @@ function openThread(id, initialPrompt = "") {
   openThreadId = id;
   elements.threadDate.textContent = `Planted ${formatDate(thread.createdAt)}`;
   elements.threadTitle.value = thread.title;
+  renderGrowth(thread);
+  reflection.hidden = true;
+  reflect.hidden = !online || !thread.entries.length;
+  elements.saveStatus.textContent = "Saved on this device";
+  elements.threadTitle.readOnly = thread.status !== "active" || thread.gardenId !== state.activeGardenId;
+  elements.tagEditor.querySelector(".tag-add").hidden = elements.threadTitle.readOnly;
+  elements.tagInput.value = "";
+  renderEditor(thread, initialPrompt);
+}
+
+function renderGrowth(thread) {
   elements.threadPlantArt.className = plantClassName(
     thread,
     "thread-plant-art",
@@ -445,7 +419,9 @@ function openThread(id, initialPrompt = "") {
     `thread-plant-portrait growth-stage-${growthStage(thread)}` +
     (isDormant(thread) ? " dormant" : "");
   elements.threadGrowthLabel.textContent = growthLabel(thread);
-  resizeThreadTitle();
+}
+
+function renderEditor(thread, initialPrompt) {
   elements.entryInput.value = "";
   elements.entryInput.placeholder = initialPrompt
     ? `Sprig suggests: ${initialPrompt}`
@@ -458,11 +434,10 @@ function openThread(id, initialPrompt = "") {
   renderEntries(thread);
   renderTags(thread);
   elements.threadDialog.showModal();
+  resizeThreadTitle();
+  if (!editable) return;
   window.setTimeout(() => {
-    (initialPrompt || thread.entries.length
-      ? elements.entryInput
-      : elements.threadTitle
-    ).focus();
+    if (elements.threadDialog.open) elements.entryInput.focus();
   }, 100);
 }
 
@@ -474,11 +449,6 @@ function resizeThreadTitle() {
 function renderEntries(thread) {
   elements.entryStream.replaceChildren();
   if (thread.entries.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "empty-thread";
-    empty.textContent =
-      "This patch of soil is ready. Your first note will plant the seed.";
-    elements.entryStream.append(empty);
     return;
   }
 
@@ -510,7 +480,7 @@ function renderTags(thread) {
       await saveState();
       renderTags(thread);
     });
-    item.append(remove);
+    if (!elements.threadTitle.readOnly) item.append(remove);
     elements.tagList.append(item);
   }
 }
@@ -521,6 +491,9 @@ async function submitEntry(event) {
   const body = elements.entryInput.value.trim();
   if (!thread || !body) return;
 
+  const before = { title: thread.title, updatedAt: thread.updatedAt };
+  if (elements.entryInput.readOnly) return;
+  elements.entryInput.readOnly = true;
   const now = new Date().toISOString();
   thread.entries.push({ id: uid("entry"), createdAt: now, body });
   thread.updatedAt = now;
@@ -537,15 +510,24 @@ async function submitEntry(event) {
     await saveState();
   } catch {
     thread.entries.pop();
+    Object.assign(thread, before);
+    elements.threadTitle.value = before.title;
+    elements.entryInput.readOnly = false;
     elements.saveStatus.textContent = "Not saved — please try again. Your text is still here.";
     return;
   }
+  elements.entryInput.readOnly = false;
   elements.entryInput.value = "";
-  elements.saveStatus.textContent = "Saved locally · noticing themes…";
+  elements.entryInput.placeholder = "Let the thought arrive as it is…";
+  elements.saveStatus.textContent = online ? "Saved locally · noticing themes…" : "Saved on this device";
+  renderGrowth(thread);
+  resizeThreadTitle();
+  reflect.hidden = !online;
+  reflection.hidden = true;
   renderEntries(thread);
   renderGarden();
   requestSuggestion();
-  analyzeEntry(thread, body);
+  if (online) analyzeEntry(thread, body);
 }
 
 async function analyzeEntry(thread, body) {
@@ -554,6 +536,7 @@ async function analyzeEntry(thread, body) {
         text: body,
         existingTags: thread.tags.map((tag) => tag.name),
     });
+    if (!online || threadById(thread.id) !== thread || thread.status !== "active") return;
     const existing = new Set(thread.tags.map((tag) => tag.name.toLowerCase()));
     for (const name of data.tags || []) {
       const clean = String(name).trim().slice(0, 30);
@@ -564,9 +547,9 @@ async function analyzeEntry(thread, body) {
     }
     await saveState();
     if (openThreadId === thread.id) renderTags(thread);
-    elements.saveStatus.textContent = "Saved locally · themes updated";
+    if (openThreadId === thread.id) elements.saveStatus.textContent = "Saved locally · themes updated";
   } catch {
-    elements.saveStatus.textContent = "Saved locally · theme check skipped";
+    if (openThreadId === thread.id) elements.saveStatus.textContent = "Saved locally · theme check skipped";
   }
 }
 
@@ -586,10 +569,11 @@ async function addTag() {
 async function updateThreadTitle() {
   const thread = threadById(openThreadId);
   if (!thread) return;
+  if (elements.threadTitle.readOnly) return;
   thread.title = elements.threadTitle.value.trim() || "A new thought";
-  thread.updatedAt = new Date().toISOString();
   await saveState();
   renderGarden();
+  requestSuggestion();
 }
 
 async function harvestThread() {
@@ -608,11 +592,10 @@ async function removeThread() {
   const thread = threadById(openThreadId);
   if (!thread) return;
   const confirmed = window.confirm(
-    "Dig up this plant? The thread will be removed from the garden.",
+    "Delete this plant and its notes from this device? Choose Harvest instead to keep them in Tree rings.",
   );
   if (!confirmed) return;
-  thread.status = "removed";
-  thread.updatedAt = new Date().toISOString();
+  state.threads = state.threads.filter(t => t !== thread);
   await saveState();
   elements.threadDialog.close();
   renderGarden();
@@ -641,6 +624,19 @@ function renderRings() {
     .sort((a, b) => new Date(b.archivedAt) - new Date(a.archivedAt));
   elements.ringsList.replaceChildren();
 
+  const harvest = state.threads.filter(t => t.status === "harvested" && t.gardenId === state.activeGardenId);
+  if (harvest.length) {
+    const section = document.createElement("div");
+    section.className = "ring-threads";
+    section.textContent = "Harvested this season";
+    for (const t of harvest) {
+      const button = document.createElement("button");
+      button.textContent = t.title;
+      button.onclick = () => { elements.ringsDialog.close(); openThread(t.id); };
+      section.append(button);
+    }
+    elements.ringsList.append(section);
+  }
   if (archived.length === 0) {
     const empty = document.createElement("p");
     empty.className = "empty-rings";
@@ -689,7 +685,10 @@ function renderRings() {
       });
       threadList.append(button);
     }
-    details.append(summary, meta, themeList, threadList);
+    const stats = document.createElement("p");
+    const notes = threads.flatMap(t => t.entries);
+    stats.textContent = `${notes.length} notes across ${new Set(notes.map(e => dayNumber(e.createdAt))).size} writing days`;
+    details.append(summary, meta, stats, themeList, threadList);
     elements.ringsList.append(details);
   }
 }
@@ -718,24 +717,29 @@ async function archiveGarden() {
 
 async function requestSuggestion(immediate = false) {
   const requestId = ++suggestionRequest;
-  const choices = gardenSuggestions(state);
+  if (!immediate || !deck || deckDay !== dayNumber(Date.now())) {
+    deckDay = dayNumber(Date.now());
+    deck = gardenSuggestions(state);
+    suggestionIndex = 0;
+  }
+  const choices = deck;
   const previousText = suggestionText;
   let next;
   for (let attempt = 0; attempt < choices.length; attempt += 1) {
     next = choices[suggestionIndex++ % choices.length];
     if (next.text !== previousText) break;
   }
-  currentSuggestion = next;
+  currentSuggestion = { ...next };
   elements.usePromptButton.textContent = currentSuggestion.label;
   typeSuggestion(currentSuggestion.text, immediate);
   // Lifecycle suggestions are local actions, so the model must not change their meaning.
-  if (currentSuggestion.kind !== "plant") return;
+  if (!online || currentSuggestion.kind !== "plant") return;
 
   const context = journalContext(state);
 
   try {
     const data = await modelRequest("/api/suggest", { ...context, prompt: currentSuggestion.text });
-    if (requestId !== suggestionRequest) return;
+    if (!online || requestId !== suggestionRequest) return;
     if (typeof data.suggestion === "string" && data.suggestion.trim() && data.suggestion.trim().slice(0, 500) !== previousText) {
       currentSuggestion.text = data.suggestion.trim().slice(0, 500);
       typeSuggestion(currentSuggestion.text, immediate);
@@ -769,6 +773,10 @@ function typeSuggestion(text, immediate = false) {
 function useSuggestion() {
   if (!currentSuggestion) return;
   ++suggestionRequest;
+  if (currentSuggestion.kind === "list") {
+    elements.threadListButton.click();
+    return;
+  }
   if (currentSuggestion.kind === "season") {
     elements.archiveDialog.showModal();
     return;
@@ -807,7 +815,8 @@ function openTreeRings() {
 }
 
 function exportJournal() {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const backup = { ...state, threads: state.threads.filter(t => t.status !== "removed") };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -821,6 +830,7 @@ function validateBackup(value) {
   const uniqueIds = (items) => items.every((item) => typeof item.id === "string" && item.id.length > 0) && new Set(items.map((item) => item.id)).size === items.length;
   if (!value || value.version !== 1 || !Array.isArray(value.gardens) || !value.gardens.length || !Array.isArray(value.threads) || !uniqueIds(value.gardens) || !uniqueIds(value.threads)) throw new Error("Invalid backup");
   if (!value.gardens.every((garden) => typeof garden.name === "string" && validDate(garden.createdAt) && (garden.archivedAt === null || validDate(garden.archivedAt)))) throw new Error("Invalid gardens");
+  if (value.gardens.some(g => g.themes != null && (!Array.isArray(g.themes) || g.themes.some(t => typeof t !== "string")))) throw new Error("Invalid themes");
   if (!value.gardens.some((garden) => garden.id === value.activeGardenId && !garden.archivedAt)) throw new Error("Missing current garden");
   for (const thread of value.threads) {
     if (!value.gardens.some((garden) => garden.id === thread.gardenId) || typeof thread.title !== "string" || !validDate(thread.createdAt) || !validDate(thread.updatedAt) || !["active", "harvested", "removed"].includes(thread.status) || !Number.isInteger(thread.plantFamily) || thread.plantFamily < 0 || thread.plantFamily > 2 || !Array.isArray(thread.tags) || !thread.tags.every((tag) => typeof tag.name === "string") || !Array.isArray(thread.entries) || !uniqueIds(thread.entries) || !thread.entries.every((entry) => typeof entry.body === "string" && validDate(entry.createdAt))) throw new Error("Invalid thread");
@@ -838,9 +848,10 @@ async function importJournal(event) {
   if (!file) return;
   const previous = state;
   try {
-    if (file.size > 20 * 1024 * 1024) throw new Error("Backup too large");
+
     const imported = validateBackup(JSON.parse(await file.text()));
     if (!window.confirm("Load this backup? It will replace the journal in this browser. Save a JSON backup first if you want to keep the current journal.")) return;
+    online = onlineToggle.checked = false;
     state = imported;
     await saveState();
     ++suggestionRequest;
@@ -851,12 +862,49 @@ async function importJournal(event) {
     showToast("Your journal backup is now saved on this device.");
   } catch (error) {
     state = previous;
-    showToast("Could not load this backup. Use a Memory Garden JSON backup (up to 20 MB).");
+    showToast("Could not load this backup. Use a Memory Garden JSON backup.");
     console.error(error);
   }
 }
 
 function bindEvents() {
+  const stage = document.querySelector(".garden-stage");
+  function fitBoard() {
+    const scale = window.innerWidth <= 980
+      ? Math.min(.78, stage.clientWidth / 830)
+      : Math.min(1, stage.clientWidth / 900, Math.max(.72, (window.innerHeight - 294) / 560));
+    stage.style.setProperty("--board-scale", scale);
+  }
+  fitBoard();
+  window.addEventListener("resize", fitBoard);
+  document.querySelector("#online-settings").hidden = !/^https?:$/.test(location.protocol) || !!window.Capacitor?.isNativePlatform?.();
+  onlineToggle.checked = false;
+  onlineToggle.onchange = () => {
+    online = onlineToggle.checked;
+    modelRetryAt = 0;
+    requestSuggestion();
+  };
+  reflect.onclick = async () => {
+    const thread = threadById(openThreadId);
+    if (!online || !thread?.entries.length) return;
+    const count = thread.entries.length;
+    reflect.disabled = true;
+    reflection.hidden = false;
+    reflection.textContent = "Reading your recent notes…";
+    try {
+      const data = await modelRequest("/api/reflect", { notes: thread.entries.slice(-5).map(e => e.body.slice(0, 800)) });
+      if (online && openThreadId === thread.id && count === thread.entries.length)
+        reflection.textContent = data.reflection || "No reflection available.";
+    } catch {
+      if (openThreadId === thread.id) reflection.textContent = "Online reflection unavailable. Your notes are here on this device.";
+    } finally { reflect.disabled = false; }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && deckDay !== dayNumber(Date.now())) {
+      renderGarden();
+      requestSuggestion();
+    }
+  });
   document.querySelector("#export-journal").addEventListener("click", exportJournal);
   document.querySelector("#import-journal").addEventListener("click", () => document.querySelector("#journal-file").click());
   document.querySelector("#journal-file").addEventListener("change", importJournal);
@@ -885,6 +933,7 @@ function bindEvents() {
   );
   elements.confirmArchiveButton.addEventListener("click", archiveGarden);
   elements.birdButton.addEventListener("click", () => requestSuggestion(true));
+  document.querySelector("#another").addEventListener("click", () => requestSuggestion(true));
   elements.usePromptButton.addEventListener("click", useSuggestion);
   elements.threadListButton.addEventListener("click", () => {
     pendingListPrompt = "";
@@ -898,8 +947,7 @@ async function initialize() {
     db = await openDatabase();
     const storedState = await readState();
     state = normalizeState(storedState);
-    const verificationFixtureRemoved = removeVerificationFixture(state);
-    if (!storedState || stateNormalizationChanged || verificationFixtureRemoved) {
+    if (!storedState || stateNormalizationChanged) {
       await saveState();
     }
     bindEvents();
@@ -908,10 +956,10 @@ async function initialize() {
     navigator.storage?.persist?.().catch(() => {});
 
     if (
-      !window.Capacitor?.isNativePlatform?.() &&
+      location.protocol !== "file:" && !window.Capacitor?.isNativePlatform?.() &&
       "serviceWorker" in navigator
     ) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
   } catch (error) {
     console.error(error);

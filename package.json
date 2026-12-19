@@ -5,7 +5,8 @@
   "description": "A garden-inspired daily journaling experiment.",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check public/app.js",
+    "standalone": "node standalone.js",
+    "check": "node --check server.js && node --check public/app.js && node --check public/sw.js && node --check public/suggestions.js",
     "mobile:sync": "cap sync",
     "mobile:android": "cap open android",
     "mobile:ios": "cap open ios"

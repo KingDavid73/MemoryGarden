@@ -1,25 +1,21 @@
-const CACHE_NAME = "memory-garden-v21";
+const CACHE_NAME = "memory-garden-v24";
 const APP_SHELL = [
-  "/",
-  "/index.html",
-  "/styles.css?v=21",
-  "/suggestions.js?v=21",
-  "/app.js?v=21",
-  "/manifest.webmanifest",
-  "/assets/sprites/tree-sheet.png",
-  "/assets/sprites/bird-sheet.png",
-  "/assets/sprites/plant-sheet.png",
-  "/assets/sprites/garden-sheet.png",
-  "/assets/sprites/plot-bed-v2.png",
-  "/assets/sprites/ui-ornaments.png",
-  "/assets/sprites/bird-perched.png",
-  "/assets/sprites/wildflowers.png",
-  "/assets/sprites/foliage-left.png",
-  "/assets/sprites/foliage-right.png",
-  "/assets/sprites/memory-garden-logo-v2.png",
-  "/assets/sprites/garden-ground-v2.png",
-  "/assets/sprites/memory-tree-v2.png",
-  "/assets/sprites/tree-rings-v2.png",
+  "./",
+  "./index.html",
+  "./styles.css?v=24",
+  "./suggestions.js?v=22",
+  "./app.js?v=23",
+  "./manifest.webmanifest",
+  "./assets/sprites/plant-sheet.png",
+  "./assets/sprites/plot-bed-v2.png",
+  "./assets/sprites/bird-perched.png",
+  "./assets/sprites/wildflowers.png",
+  "./assets/sprites/foliage-left.png",
+  "./assets/sprites/foliage-right.png",
+  "./assets/sprites/memory-garden-logo-v2.png",
+  "./assets/sprites/garden-ground-v2.png",
+  "./assets/sprites/memory-tree-v2.png",
+  "./assets/sprites/tree-rings-v2.png",
 ];
 
 self.addEventListener("install", (event) => {
@@ -33,7 +29,7 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)),
+          keys.filter((key) => /^memory-garden-v\d+$/.test(key) && key !== CACHE_NAME).map((key) => caches.delete(key)),
         ),
       ),
   );
@@ -41,7 +37,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (new URL(event.request.url).pathname.startsWith("/api/")) return;
+  if (!event.request.url.startsWith(self.registration.scope) || new URL(event.request.url).pathname.includes("/api/")) return;
   if (event.request.method !== "GET") return;
   event.respondWith(
     fetch(event.request)
@@ -55,6 +51,6 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request)),
+      .catch(async () => (await caches.match(event.request)) || (event.request.mode === "navigate" ? caches.match("./index.html") : Response.error())),
   );
 });

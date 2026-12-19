@@ -1,43 +1,18 @@
 # Memory Garden
 
-Click Sprig to cycle through garden reminders first, then 24 questions about creativity, relationships, curiosity, rest, routines, and everyday moments. Even a full garden can use a question in an existing thread. The optional model checks `/api/availability`; missing endpoints, missing keys, rejected requests, and timeouts trigger a five-minute retry cooldown while local prompts keep working. The availability endpoint checks configuration; the actual model request determines whether the key/provider works.
+Run `npm run standalone` with Node 18+ and open `builds/MemoryGarden.html` directly in Chrome. The file includes the artwork, styles, prompt library and application. It needs no server or network. The Android package also uses bundled files.
 
-Personalized prompts use a temporary context map computed from local journal data: explicit tags and two short excerpts from up to seven current-season threads and three older threads. Removed threads are excluded and older seasons receive less weight. When the model is available, this context is sent to the configured model service to adapt the selected question. It is not a separate stored personality profile; journal persistence remains local.
+## Keeping a journal
 
-Sprig works without a model or a server: local rules suggest revisiting after 7 days, reviewing older or blooming plants for harvest, and completing a garden after 90 days or after its plants are harvested. Suggestions rotate, open the relevant thread or season confirmation, and never harvest automatically. Fresh writing prompts may be enhanced by the model; after 5 seconds or any failure the local prompt remains usable.
+Entries live in IndexedDB in the browser profile or app, separately from the HTML file. Use the same browser and file location each time. Before changing devices, moving the file, clearing browser storage or uninstalling, open the growing thoughts count → Journal backups & privacy → Save JSON backup. Backups contain plain text. Loading one replaces the current journal after confirmation.
 
-Journals save automatically to IndexedDB on the user's device, scoped to the browser and site address. A static hosted copy uses the same local storage and works without the model endpoints. Open the growing-thoughts list to save or load a JSON backup containing all gardens, threads, entries, and tags. Loading replaces the current browser journal after confirmation. Backups can move memories between browsers, devices, or site addresses. Clearing browser site data removes the local journal, so keep backups. Offline app caching requires HTTPS (or localhost) and an initial online visit.
+Tap Sprig to cycle through 72 questions with a daily starting point. The first two slots can feature timely nudges. Later reminders are spaced among fresh questions. Only dates, counts, titles and garden state are used locally. Sprig checks for recent writing, unfinished plants, weekly activity, full beds, a new season and older thoughts. Revisits start after seven calendar days. Plants rest after 21. Harvest reviews start after 30 days or four notes and three days away. Season reviews start after 90 days or a completed harvest. You choose when to harvest or archive. Tree rings includes harvested threads and writing counts for archived gardens.
 
-An offline-first journal where new thoughts are planted, revisiting a thread
-tends its plant, and archived gardens become rings in a central memory tree.
+## Optional model
 
-## Run the chat test
+For a browser session with online features, copy `.env.example` to `.env`, configure OpenRouter, run `npm start`, and open <http://localhost:3000>. Use the growing thoughts count → Journal backups & privacy → Online Sprig. This resets on reload. Only run the API on a trusted network. It has no user authentication.
 
-1. Copy `.env.example` to `.env`.
-2. Put your OpenRouter API key in `.env`.
-3. Run `npm start`.
-4. Open <http://localhost:3000>.
-
-On Windows systems that block PowerShell's npm shim, use `npm.cmd start`.
-
-The browser calls local server endpoints. Only the server contacts OpenRouter,
-so the API key is never shipped to the browser. Journal data is stored in the
-browser's local IndexedDB database and the app shell is cached by a service
-worker for offline use. When the LLM is unavailable, Sprig uses local generic
-prompts and entries continue to work normally.
-
-## Current prototype
-
-- Seven-plot isometric late-spring garden with a central memory tree.
-- One-sided, timestamped journal threads stored locally.
-- Plants grow when entries are added and become gently dormant after inactivity.
-- LLM-assisted editable tags for themes, topics, interests, roles, and projects.
-- Typed bird-helper suggestions with a fully offline fallback.
-- Manual garden archiving and local tree-ring browsing.
-- Installable responsive PWA shell and generated sprite sheets.
-
-Generated sprite assets live in `public/assets/sprites`. Chroma-key source sheets
-are retained in `public/assets/raw` for future recutting and iteration.
+The online option sends new entry text for tags, and titles, tags and two short excerpts per thread from up to seven current and three past threads for personalized questions. A separate button requests a summary and follow-up using up to five recent excerpts from the open thread. Failed model calls leave local prompts available. The standalone file blocks network connections.
 
 ## Mobile builds
 
