@@ -10,7 +10,9 @@
     />
     <title>Memory Garden</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=29" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/sprites/garden-icon-180.png" />
+    <link rel="icon" sizes="192x192" href="./assets/sprites/garden-icon-192.png" />
+    <link rel="stylesheet" href="./styles.css?v=30" />
   </head>
   <body>
     <div class="page-texture" aria-hidden="true"></div>
@@ -56,7 +58,7 @@
           id="thread-list-button"
           type="button"
           aria-haspopup="dialog"
-          aria-label="Open journal and backups"
+          aria-label="Open journal, settings and backups"
         >
           <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 4h1m3 0h10M2 9h1m3 0h10M2 14h1m3 0h10"/></svg>
           <span>Journal</span>
@@ -265,7 +267,7 @@
         <button
           class="close-button"
           value="close"
-          aria-label="Close growing thoughts"
+          aria-label="Close journal"
         >
           ×
         </button>
@@ -273,23 +275,51 @@
       <div class="thread-list-card">
         <p class="eyebrow">Memory Garden</p>
         <h2>Journal</h2>
-        <input type="search" id="search-notes" placeholder="Search notes, plants, tags" aria-label="Search all seasons" autocomplete="off" />
-        <p class="thread-list-intro" aria-live="polite">Choose a plant to continue tending it.</p>
-        <div class="thread-list" id="thread-list"></div>
         <details class="settings">
-          <summary>Journal backups & privacy</summary>
+          <summary>Settings &amp; backups</summary>
+          <button type="button" class="primary-button" id="install-garden" aria-haspopup="dialog" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+            Install Memory Garden
+          </button>
+          <p>Your journal stays in this browser. Clearing site data removes it. Keep a private copy before switching browsers or devices.</p>
+          <div class="confirm-actions">
+            <button id="export-journal" type="button">Save JSON backup</button>
+            <button id="import-journal" type="button">Load JSON backup</button>
+            <input id="journal-file" type="file" accept=".json,application/json" hidden />
+          </div>
           <p>Sprig looks for words and patterns on this device to tailor questions and skip difficult memories. It can miss things. Check “Keep out of suggestions” on any plant to leave it out of prompts and butterfly discoveries.</p>
           <div id="online-settings" hidden>
             <label><input type="checkbox" id="online" autocomplete="off"> Online Sprig for this session</label>
             <p>When enabled, OpenRouter receives titles, tags and recent excerpts from eligible plants for prompts, new notes from those plants for tagging, and up to five recent excerpts when you explicitly request a summary. Reload to return to offline mode.</p>
           </div>
-        <p>Your journal is saved on this device, in this browser. Clearing site data removes it. Keep a backup to move it elsewhere.</p>
-        <div class="confirm-actions">
-          <button id="export-journal" type="button">Save JSON backup</button>
-          <button id="import-journal" type="button">Load JSON backup</button>
-          <input id="journal-file" type="file" accept=".json,application/json" hidden />
-        </div>
         </details>
+        <input type="search" id="search-notes" placeholder="Search notes, plants, tags" aria-label="Search all seasons" autocomplete="off" />
+        <p class="thread-list-intro" aria-live="polite">Choose a plant to continue tending it.</p>
+        <div class="thread-list" id="thread-list"></div>
+      </div>
+    </dialog>
+
+    <dialog class="ritual-dialog" id="install-dialog" aria-labelledby="install-heading">
+      <form method="dialog"><button class="close-button" aria-label="Close installation guide"></button></form>
+      <p class="eyebrow">Memory Garden</p>
+      <h2 id="install-heading">Keep your garden close</h2>
+      <p class="ritual-intro">Open your journal from its own icon, without finding this page again.</p>
+      <p id="install-draft" hidden>Finish your daily check-in first. Drafts stay in this tab and aren’t included in a backup.</p>
+      <div id="install-backup" hidden>
+        <strong>Save a copy of your notes first</strong>
+        <p>The app may start with a separate, empty garden. Your notes stay here in this browser and won’t sync between copies.</p>
+        <button class="primary-button" id="install-export" type="button">Save JSON backup</button>
+        <p>Keep the file private. In an empty garden, go to <b>Journal → Settings &amp; backups → Load JSON backup</b>. Loading replaces the journal there.</p>
+      </div>
+      <button class="primary-button" type="button" id="install-confirm" hidden>Continue to install</button>
+      <div id="install-manual">
+        <ol id="install-ios" hidden>
+          <li>In Safari, tap <strong>Share</strong> <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 15V2m-5 5 5-5 5 5M7 10H4v12h16V10h-3"/></svg>. Check the page menu if it’s hidden.</li>
+          <li>Choose <strong>Add to Home Screen</strong>. If missing, tap <strong>Edit Actions</strong> at the bottom.</li>
+          <li>Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</li>
+        </ol>
+        <p id="install-android" hidden>In Chrome, open <strong>⋮</strong> and look for <strong>Install and create shortcut</strong> or <strong>Add to Home screen</strong>. Choose <strong>Install</strong> or <strong>Create shortcut</strong>.</p>
+        <p id="install-desktop" hidden>In Chrome or Edge, look for the install icon in the address bar or the install option in the browser menu. In Safari on Mac, choose <strong>File → Add to Dock</strong>. If neither is available, bookmark this page.</p>
       </div>
     </dialog>
 
@@ -340,7 +370,7 @@
     </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="./suggestions.js?v=29"></script>
-    <script src="./app.js?v=29"></script>
+    <script src="./suggestions.js?v=30"></script>
+    <script src="./app.js?v=30"></script>
   </body>
 </html>

@@ -1733,11 +1733,25 @@ dialog::backdrop {
 }
 [hidden] { display: none !important; }
 .speech-card p, .entry p, .ring-threads button, #reflection { overflow-wrap: anywhere; }
-.settings { margin-top: 22px; border-top: 1px solid #214a3a33; padding-top: 16px; font-size: 14px; line-height: 1.55; }
+.settings { margin-bottom: 10px; font-size: 14px; line-height: 1.55; }
+.settings summary { color: var(--forest); padding: 10px 0; }
+.settings[open] { border-bottom: 1px solid var(--border); }
 .settings summary, .settings label { cursor: pointer; font-weight: 700; }
 .settings label { display: block; margin-top: 16px; }
-.settings .confirm-actions { flex-wrap: wrap; justify-content: flex-start; }
-.settings button { color: var(--forest); background: var(--mint); border-radius: 22px; padding: 10px 14px; }
+.settings .confirm-actions { flex-wrap: wrap; justify-content: flex-start; margin-top: 12px; }
+.settings .confirm-actions button { color: var(--forest); background: var(--mint); border-radius: 22px; padding: 10px 14px; }
+#install-garden { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; }
+#install-dialog { font-size: 15px; line-height: 1.5; }
+#install-dialog h2 { text-wrap: balance; margin-right: 24px; line-height: 1.1; }
+#install-dialog .primary-button { min-height: 44px; }
+#install-backup { background: #e9f0db; border-radius: 18px; padding: 16px; margin-bottom: 18px; font-size: 14px; }
+#install-backup p { margin: 6px 0 12px; }
+#install-backup p:last-child { margin: 12px 0 0; }
+#install-draft { border-left: 3px solid var(--ochre); padding-left: 12px; }
+#install-manual ol { padding-left: 22px; margin-bottom: 0; }
+#install-manual li { padding-left: 4px; margin-top: 8px; }
+#install-manual li::marker { font-weight: bold; color: var(--forest); }
+#install-manual svg { vertical-align: text-bottom; }
 #reflection { white-space: pre-line; }
 .topbar, .app-shell {
   width: min(1120px, 92%);

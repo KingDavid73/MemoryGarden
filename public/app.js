@@ -1282,8 +1282,70 @@ function exportJournal() {
   const link = document.createElement("a");
   link.href = url;
   link.download = `memory-garden-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(link);
   link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+function setupInstallation() {
+  if (!/^https?:$/.test(location.protocol) || window.Capacitor?.isNativePlatform?.()) return;
+  const launch = document.querySelector("#install-garden");
+  const guide = document.querySelector("#install-dialog");
+  const confirm = document.querySelector("#install-confirm");
+  const manual = document.querySelector("#install-manual");
+  const standalone = window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)");
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const platform = ios ? "ios" : /Android/.test(navigator.userAgent) ? "android" : "desktop";
+  document.querySelector("#install-" + platform).hidden = false;
+  let prompt = null;
+  let installed = false;
+
+  function refreshInstall() {
+    launch.hidden = installed || standalone.matches || !!navigator.standalone;
+    confirm.hidden = !prompt;
+    manual.hidden = !!prompt;
+    if (launch.hidden && guide.open) guide.close();
+  }
+
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    prompt = event;
+    refreshInstall();
+  });
+  window.addEventListener("appinstalled", () => {
+    installed = true;
+    prompt = null;
+    refreshInstall();
+  });
+  standalone.addEventListener("change", refreshInstall);
+  refreshInstall();
+
+  launch.addEventListener("click", () => {
+    document.querySelector("#install-backup").hidden =
+      !state.threads.some(thread => thread.status !== "removed" && thread.entries.length);
+    document.querySelector("#install-draft").hidden = !getDraft();
+    guide.showModal();
+    guide.scrollTop = 0;
+  });
+  document.querySelector("#install-export").addEventListener("click", exportJournal);
+  confirm.addEventListener("click", async () => {
+    if (!prompt) return;
+    // The browser allows one attempt per event, directly from a user gesture.
+    const request = prompt;
+    prompt = null;
+    confirm.disabled = true;
+    try {
+      const choice = await request.prompt() ?? await request.userChoice;
+      if (choice?.outcome === "accepted") guide.close();
+    } catch {
+      // The browser may have withdrawn the prompt. Show its manual steps instead.
+    } finally {
+      confirm.disabled = false;
+      refreshInstall();
+    }
+  });
 }
 
 function validateBackup(value) {
@@ -1447,6 +1509,9 @@ function bindEvents() {
     elements.threadListDialog.showModal();
     document.querySelector(".thread-list-card").scrollTop = 0;
   });
+  elements.threadListDialog.addEventListener("close", () => {
+    document.querySelector(".settings").open = false;
+  });
 }
 
 async function initialize() {
@@ -1475,4 +1540,6 @@ async function initialize() {
   }
 }
 
+// Capture a browser install offer even while the local journal is opening.
+setupInstallation();
 initialize();

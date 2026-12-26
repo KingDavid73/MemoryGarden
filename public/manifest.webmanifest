@@ -1,9 +1,15 @@
 {
   "name": "Memory Garden",
-  "short_name": "Garden",
+  "short_name": "Memory Garden",
   "description": "Plant thoughts, tend old ones, and grow a garden of memory.",
+  "id": "./",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "icons": [
+    { "src": "./assets/sprites/garden-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./assets/sprites/garden-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
   "background_color": "#f7f1df",
   "theme_color": "#214a3a"
 }

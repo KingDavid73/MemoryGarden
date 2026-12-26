@@ -4,7 +4,7 @@ const image = path => "data:image/png;base64," + fs.readFileSync("public/" + pat
 // Large data URLs exceed browser limits for CSS custom properties.
 const css = read("styles.css").replace(/url\("(.+?)"\)/g, (_, path) => 'url("' + image(path) + '")');
 const html = read("index.html")
-  .replace(/<link rel="manifest".*?>/, "")
+  .replace(/<link rel="(?:manifest|apple-touch-icon|icon)".*?>/g, "")
   .replace(/<link rel="stylesheet".*?>/, () => "<style>" + css + "</style>")
   .replace(/src="(.+?\.png)"/g, (_, path) => 'src="' + image(path) + '"')
   .replace(/<script src="\.\/(\w+\.js).*?><\/script>/g, (_, name) => "<script>" + read(name) + "</script>")

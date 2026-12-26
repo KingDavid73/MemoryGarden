@@ -12,7 +12,13 @@ Follow the butterfly for a small observation exercise or a note from a previous 
 
 Each local day with a saved note adds a leaf and a patch of wildflowers for seven days. Select a filled leaf to reread that day, including harvested and archived notes. This is a rolling week, not a streak. To start a new season, open **Tree rings → Archive garden**.
 
-Entries live in IndexedDB in the browser profile or app, separately from the HTML file. Use the same browser and file location each time. Before changing devices, moving the file, clearing browser storage or uninstalling, open the growing thoughts count → Journal backups & privacy → Save JSON backup. Backups contain plain text. Loading one replaces the current journal after confirmation.
+Entries live in IndexedDB in the browser profile or app, separately from the HTML file. Use the same browser and file location each time. Before changing devices, moving the file, clearing browser storage or uninstalling, open **Journal → Settings & backups → Save JSON backup**. Backups contain plain text. Loading one replaces the current journal after confirmation.
+
+## Install the web app
+
+Open the hosted site over HTTPS and choose **Journal → Settings & backups → Install Memory Garden**. If you have notes, save a backup before continuing. The browser may offer an install prompt or show manual steps. On iPhone or iPad, open the page in Safari, tap **Share → Add to Home Screen**, leave **Open as Web App** on if shown, then tap **Add**.
+
+Open the new icon and check for your notes before writing. If the app starts empty, choose **Journal → Settings & backups → Load JSON backup** and select the saved file. Separate copies do not sync. The install option is hidden when running from the home-screen app, a native build or the standalone HTML file.
 
 ## Writing with Sprig
 
@@ -26,7 +32,7 @@ Sprig also checks for unfinished plants, weekly activity, full beds, a new seaso
 
 ## Optional model
 
-For a browser session with online features, copy `.env.example` to `.env`, configure OpenRouter, run `npm start`, and open <http://localhost:3000>. Use the growing thoughts count → Journal backups & privacy → Online Sprig. This resets on reload. Only run the API on a trusted network. It has no user authentication.
+For a browser session with online features, copy `.env.example` to `.env`, configure OpenRouter, run `npm start`, and open <http://localhost:3000>. Use **Journal → Settings & backups → Online Sprig**. This resets on reload. Only run the API on a trusted network. It has no user authentication.
 
 The online option sends new entry text for tags, and titles, tags and two short excerpts per thread from up to seven current and three past threads for personalized questions. Plants flagged by the matching rules or excluded by you are skipped for both automatic requests. A separate button explicitly requests a summary and follow-up using up to five recent excerpts from the open thread, including difficult notes. The button is unavailable on manually excluded plants. Failed model calls leave local prompts available. The standalone file blocks network connections.
 
