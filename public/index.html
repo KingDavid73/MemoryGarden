@@ -10,7 +10,7 @@
     />
     <title>Memory Garden</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=27" />
+    <link rel="stylesheet" href="./styles.css?v=28" />
   </head>
   <body>
     <div class="page-texture" aria-hidden="true"></div>
@@ -205,9 +205,13 @@
               <strong id="thread-growth-label">A new seed</strong>
             </div>
           </div>
-          <button class="options-button" id="tags-toggle" type="button" aria-controls="tag-editor" aria-expanded="false">
-            Themes & tags
-          </button>
+          <div class="plant-options">
+            <button class="options-button" id="tags-toggle" type="button" aria-controls="tag-editor" aria-expanded="false">
+              Themes & tags
+            </button>
+            <label><input type="checkbox" id="keep-quiet" autocomplete="off" aria-describedby="quiet-help"> Keep out of suggestions</label>
+          </div>
+          <p id="quiet-help" hidden>Sprig and the butterfly will skip this plant. You can still find it in your journal.</p>
           <div class="tag-editor" id="tag-editor" hidden>
             <p>
               Add your own themes to find them again in tree rings.
@@ -225,8 +229,12 @@
         <div class="entry-stream" id="entry-stream"></div>
 
         <form class="entry-composer" id="entry-form">
-          <label for="entry-input">What’s on your mind?</label>
-          <p id="entry-prompt" hidden></p>
+          <div class="writing-tools">
+            <label for="entry-input">What’s on your mind?</label>
+            <button type="button" id="ask-follow" class="options-button" hidden>Ask Sprig</button>
+            <button type="button" id="hide-prompt" class="options-button" hidden>Hide prompt</button>
+          </div>
+          <p id="entry-prompt" aria-live="polite" hidden></p>
           <textarea
             id="entry-input"
             rows="4"
@@ -266,9 +274,10 @@
         <div class="thread-list" id="thread-list"></div>
         <details class="settings">
           <summary>Journal backups & privacy</summary>
+          <p>Sprig looks for words and patterns on this device to tailor questions and skip difficult memories. It can miss things. Check “Keep out of suggestions” on any plant to leave it out of prompts and butterfly discoveries.</p>
           <div id="online-settings" hidden>
             <label><input type="checkbox" id="online" autocomplete="off"> Online Sprig for this session</label>
-            <p>When enabled, OpenRouter receives titles, tags and recent excerpts from this and past gardens for prompts, new notes for tagging, and up to five recent excerpts when you request a summary. Reload to return to offline mode.</p>
+            <p>When enabled, OpenRouter receives titles, tags and recent excerpts from eligible plants for prompts, new notes from those plants for tagging, and up to five recent excerpts when you explicitly request a summary. Reload to return to offline mode.</p>
           </div>
         <p>Your journal is saved on this device, in this browser. Clearing site data removes it. Keep a backup to move it elsewhere.</p>
         <div class="confirm-actions">
@@ -327,7 +336,7 @@
     </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="./suggestions.js?v=27"></script>
-    <script src="./app.js?v=27"></script>
+    <script src="./suggestions.js?v=28"></script>
+    <script src="./app.js?v=28"></script>
   </body>
 </html>

@@ -1,10 +1,10 @@
-const CACHE_NAME = "memory-garden-v27";
+const CACHE_NAME = "memory-garden-v28";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=27",
-  "./suggestions.js?v=27",
-  "./app.js?v=27",
+  "./styles.css?v=28",
+  "./suggestions.js?v=28",
+  "./app.js?v=28",
   "./manifest.webmanifest",
   "./assets/sprites/plant-sheet.png",
   "./assets/sprites/plot-bed-v2.png",

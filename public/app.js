@@ -73,6 +73,11 @@ const destination = document.querySelector("#destination");
 const draftStatus = document.querySelector("#draft-status");
 const dayDialog = document.querySelector("#day-dialog");
 const entryPrompt = document.querySelector("#entry-prompt");
+const askFollow = document.querySelector("#ask-follow");
+const hidePrompt = document.querySelector("#hide-prompt");
+const keepQuiet = document.querySelector("#keep-quiet");
+const quietHelp = document.querySelector("#quiet-help");
+let checkInQuestions;
 const noteDialog = document.querySelector("#note-dialog");
 const noteForm = document.querySelector("#note-form");
 const noteBody = document.querySelector("#note-body");
@@ -431,7 +436,7 @@ function rememberDraft() {
   if (!started) return clearDraft();
   try {
     sessionStorage.setItem(draftKey(), JSON.stringify({
-      values, date: dailyForm.dataset.date, plant: destination.value,
+      values, date: dailyForm.dataset.date, plant: destination.value, questions: checkInQuestions,
     }));
     draftStatus.textContent = "Draft kept in this tab";
   } catch {
@@ -446,7 +451,10 @@ function startDaily() {
   document.querySelector("#daily-date").textContent = formatDate(now);
   const fields = document.querySelector("#questions");
   fields.replaceChildren();
-  dailyQuestions(dailyForm.dataset.date).forEach((question, index) => {
+  checkInQuestions = draft
+    ? draft.questions || dailyQuestions(draft.date, false, true)
+    : dailyQuestions(now, needsQuiet(state.threads, now));
+  checkInQuestions.forEach((question, index) => {
     const label = document.createElement("label");
     const caption = document.createElement("span");
     caption.textContent = ["Notice", "Reflect", "Look ahead"][index];
@@ -474,8 +482,7 @@ function startDaily() {
 
 async function submitDaily(event) {
   event.preventDefault();
-  const questions = dailyQuestions(dailyForm.dataset.date);
-  const responses = answers().map((value, index) => ({ question: questions[index], answer: value.trim() }))
+  const responses = answers().map((value, index) => ({ question: checkInQuestions[index], answer: value.trim() }))
     .filter(response => response.answer);
   if (!responses.length) return;
   const body = responses.map(({question, answer}) => question + "\n" + answer).join("\n\n");
@@ -628,7 +635,8 @@ function openThread(id, initialPrompt = "", targetEntry = null) {
   elements.threadPlantPortrait.hidden = planting;
   elements.tagsToggle.hidden = planting;
   reflection.hidden = true;
-  reflect.hidden = !online || !thread.entries.length;
+  keepQuiet.checked = !!thread.keepQuiet;
+  quietHelp.hidden = !keepQuiet.checked;
   elements.saveStatus.textContent = planting ? "Your first note plants the seed." : "Saves on this device";
   elements.threadTitle.readOnly = thread.status !== "active" || thread.gardenId !== state.activeGardenId;
   elements.tagEditor.querySelector(".tag-add").hidden = elements.threadTitle.readOnly;
@@ -647,12 +655,49 @@ function renderGrowth(thread) {
   elements.threadGrowthLabel.textContent = growthLabel(thread);
 }
 
+function setEditorPrompt(text) {
+  entryPrompt.textContent = text;
+  entryPrompt.hidden = hidePrompt.hidden = !text;
+  askFollow.textContent = text ? "Another question" : "Ask Sprig";
+}
+
+function setupFollowUps(thread, initialPrompt = "") {
+  setEditorPrompt(initialPrompt);
+  reflect.hidden = !online || !thread.entries.length || !!thread.keepQuiet;
+  const questions = followUps(thread).filter(q => q !== initialPrompt);
+  askFollow.hidden = !questions.length;
+  let index = 0;
+  askFollow.onclick = () => setEditorPrompt(questions[index++ % questions.length]);
+}
+
+async function changeRecall() {
+  const thread = threadById(openThreadId);
+  if (!thread) return;
+  thread.keepQuiet = keepQuiet.checked;
+  keepQuiet.disabled = true;
+  ++suggestionRequest;
+  reflection.hidden = true;
+  setupFollowUps(thread);
+  quietHelp.hidden = !thread.keepQuiet;
+  try {
+    if (thread !== unplanted) await saveState();
+  } catch {
+    thread.keepQuiet = !thread.keepQuiet;
+    keepQuiet.checked = thread.keepQuiet;
+    setupFollowUps(thread);
+    quietHelp.hidden = !thread.keepQuiet;
+    showToast("Couldn’t save that preference. Please try again.");
+  } finally {
+    keepQuiet.disabled = false;
+    if (thread !== unplanted) requestSuggestion();
+  }
+}
+
 function renderEditor(thread, initialPrompt, targetEntry) {
   elements.entryInput.value = "";
-  entryPrompt.textContent = initialPrompt;
-  entryPrompt.hidden = !initialPrompt;
+  setupFollowUps(thread, initialPrompt);
   elements.entryInput.placeholder = "Let the thought arrive as it is…";
-  elements.entryForm.querySelector("button").textContent = thread === unplanted ? "Plant this thought" : "Tend this thought";
+  elements.entryForm.querySelector('[type="submit"]').textContent = thread === unplanted ? "Plant this thought" : "Tend this thought";
   elements.tagEditor.hidden = true;
   elements.tagsToggle.setAttribute("aria-expanded", "false");
   const editable = thread.status === "active" && thread.gardenId === state.activeGardenId;
@@ -780,8 +825,10 @@ async function submitNote(event) {
     noteDialog.inert = false;
   }
   noteDialog.close();
+  requestSuggestion();
   if (elements.threadDialog.open) {
     renderEntries(thread);
+    setupFollowUps(thread);
     reflection.hidden = true;
     const item = elements.entryStream.children[thread.entries.indexOf(entry)];
     item.classList.add("found-note");
@@ -824,6 +871,8 @@ function renderTags(thread) {
       thread.tags = thread.tags.filter((candidate) => candidate.name !== tag.name);
       await saveState();
       renderTags(thread);
+      setupFollowUps(thread);
+      requestSuggestion();
     });
     if (!elements.threadTitle.readOnly) item.append(remove);
     elements.tagList.append(item);
@@ -856,7 +905,7 @@ async function saveNote(thread, body, dialog, status, questions = []) {
   thread.updatedAt = now;
   if (thread.title === "A new thought" && !checkIn) {
     const line = body.split(/[.!?\n]/)[0].trim() || body;
-    thread.title = line.length > 55
+    thread.title = quietThread(thread) ? "A quiet note" : line.length > 55
       ? line.slice(0, 54).replace(/\s+\S*$/, "") + "…" : line;
   }
 
@@ -880,27 +929,16 @@ async function saveNote(thread, body, dialog, status, questions = []) {
   openThreadId = null;
   renderGarden();
   const plot = elements.plots.querySelector(".plot-" + thread.plotIndex);
-  plot.classList.add("just-tended");
+  if (!quietThread(thread)) plot.classList.add("just-tended");
   plot.focus({ preventScroll: true });
-  const count = thread.entries.length;
-  const reward = resting ? "Your plant is awake again." : [
-    "A new seed has taken root.", "Your plant has new leaves.",
-    "Your plant is growing taller.", "Your plant is in bloom!",
-  ][count - 1] || `You’ve tended this plant ${count} times.`;
   showToast("Saved on this device");
   ++suggestionRequest;
   deck = null;
   deckDay = dayNumber(now);
-  currentSuggestion = { kind: "today" };
-  elements.usePromptButton.textContent = "Read today’s notes";
-  const endings = [
-    "This is a good place to pause.",
-    "I’ll keep watch until next time.",
-    "Thanks for spending a moment here.",
-    "See you next time you stop by.",
-  ];
-  typeSuggestion(reward + " " + endings[(dayNumber(now) + count) % endings.length], true);
-  if (online) analyzeEntry(thread, body);
+  currentSuggestion = savedResponse(thread, now, resting);
+  elements.usePromptButton.textContent = currentSuggestion.label;
+  typeSuggestion(currentSuggestion.text, true);
+  if (online && canResurface(thread)) analyzeEntry(thread, answerText(entry));
 }
 
 async function analyzeEntry(thread, body) {
@@ -909,7 +947,7 @@ async function analyzeEntry(thread, body) {
         text: body,
         existingTags: thread.tags.map((tag) => tag.name),
     });
-    if (!online || threadById(thread.id) !== thread || thread.status !== "active") return;
+    if (!online || threadById(thread.id) !== thread || thread.status !== "active" || !canResurface(thread)) return;
     const existing = new Set(thread.tags.map((tag) => tag.name.toLowerCase()));
     for (const name of data.tags || []) {
       const clean = String(name).trim().slice(0, 30);
@@ -920,6 +958,10 @@ async function analyzeEntry(thread, body) {
     }
     await saveState();
     if (openThreadId === thread.id) renderTags(thread);
+    if (!canResurface(thread)) {
+      if (openThreadId === thread.id) setupFollowUps(thread);
+      requestSuggestion();
+    }
   } catch {
     // Optional tagging never blocks the local save.
   }
@@ -933,6 +975,8 @@ async function addTag() {
     thread.tags.push({ name, source: "user" });
     await saveState();
     renderTags(thread);
+    setupFollowUps(thread);
+    requestSuggestion();
   }
   elements.tagInput.value = "";
   elements.tagInput.focus();
@@ -945,6 +989,7 @@ async function updateThreadTitle() {
   thread.title = elements.threadTitle.value.trim() || "A new thought";
   if (thread === unplanted) return;
   await saveState();
+  setupFollowUps(thread);
   renderGarden();
   requestSuggestion();
 }
@@ -962,7 +1007,7 @@ async function harvestThread() {
   await saveState();
   elements.threadDialog.close();
   renderGarden();
-  showToast("Harvested · Read it again in Tree rings.");
+  showToast("Harvested · Saved in Tree rings.");
   requestSuggestion();
 }
 
@@ -1153,6 +1198,7 @@ function typeSuggestion(text, immediate = false) {
 function useSuggestion() {
   if (!currentSuggestion) return;
   ++suggestionRequest;
+  if (currentSuggestion.kind === "pause") return requestSuggestion(true);
   if (currentSuggestion.kind === "today") {
     const today = recentDays(state.threads).at(-1);
     if (today.notes.length) showDay(today.date, today.notes);
@@ -1169,8 +1215,8 @@ function useSuggestion() {
   }
   if (currentSuggestion.threadId) {
     const thread = threadById(currentSuggestion.threadId);
-    if (thread?.status === "active" && thread.gardenId === state.activeGardenId) {
-      openThread(thread.id, currentSuggestion.text);
+    if (thread?.status === "active" && thread.gardenId === state.activeGardenId && canResurface(thread)) {
+      openThread(thread.id, currentSuggestion.question || currentSuggestion.text);
     } else requestSuggestion();
     return;
   }
@@ -1254,6 +1300,11 @@ async function importJournal(event) {
 }
 
 function bindEvents() {
+  keepQuiet.onchange = changeRecall;
+  hidePrompt.onclick = () => {
+    setEditorPrompt("");
+    elements.entryInput.focus();
+  };
   document.querySelector("#quick-note").onclick = () => quickNote();
   document.querySelector("#visitor").onclick = explore;
   document.querySelector("#wander").onclick = explore;
@@ -1309,14 +1360,14 @@ function bindEvents() {
   };
   reflect.onclick = async () => {
     const thread = threadById(openThreadId);
-    if (!online || !thread?.entries.length) return;
-    const count = thread.entries.length;
+    if (!online || !thread?.entries.length || thread.keepQuiet) return;
+    const requestId = suggestionRequest;
     reflect.disabled = true;
     reflection.hidden = false;
     reflection.textContent = "Reading your recent notes…";
     try {
-      const data = await modelRequest("/api/reflect", { notes: thread.entries.slice(-5).map(e => e.body.slice(0, 800)) });
-      if (online && openThreadId === thread.id && count === thread.entries.length)
+      const data = await modelRequest("/api/reflect", { notes: thread.entries.slice(-5).map(e => answerText(e).slice(0, 800)) });
+      if (online && !thread.keepQuiet && openThreadId === thread.id && requestId === suggestionRequest)
         reflection.textContent = data.reflection || "No reflection available.";
     } catch {
       if (openThreadId === thread.id) reflection.textContent = "Online reflection unavailable. Your notes are here on this device.";
