@@ -4,6 +4,14 @@ Run `npm run standalone` with Node 18+ and open `builds/MemoryGarden.html` direc
 
 ## Keeping a journal
 
+Use the pencil for a **Quick note**. It reuses a Quick notes plant unless you choose another one. Press Ctrl+Enter or ⌘+Enter to save from a writing field. In **Journal**, search all seasons by title, tag or text. Edit a note from a search result, a day or a thread. Changes keep the original writing date and do not advance growth. Edits replace the saved text, including in past seasons.
+
+Follow the butterfly for a small observation exercise or a note from a previous day. Discoveries are picked on this device and only shown when you open them.
+
+**Daily check-in** offers three rotating questions. Answer any of them, then save to a shared Daily reflections plant or choose another plant. Unfinished check-ins stay in the current tab across reloads when session storage is available. Drafts are not included in journal backups. Opening an empty plot uses a separate free-writing editor and only plants the seed when you save.
+
+Each local day with a saved note adds a leaf and a patch of wildflowers for seven days. Select a filled leaf to reread that day, including harvested and archived notes. This is a rolling week, not a streak. To start a new season, open **Tree rings → Archive garden**.
+
 Entries live in IndexedDB in the browser profile or app, separately from the HTML file. Use the same browser and file location each time. Before changing devices, moving the file, clearing browser storage or uninstalling, open the growing thoughts count → Journal backups & privacy → Save JSON backup. Backups contain plain text. Loading one replaces the current journal after confirmation.
 
 Tap Sprig to cycle through 72 questions with a daily starting point. The first two slots can feature timely nudges. Later reminders are spaced among fresh questions. Only dates, counts, titles and garden state are used locally. Sprig checks for recent writing, unfinished plants, weekly activity, full beds, a new season and older thoughts. Revisits start after seven calendar days. Plants rest after 21. Harvest reviews start after 30 days or four notes and three days away. Season reviews start after 90 days or a completed harvest. You choose when to harvest or archive. Tree rings includes harvested threads and writing counts for archived gardens.

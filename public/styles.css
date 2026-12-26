@@ -476,7 +476,7 @@ h2 {
   position: absolute;
   z-index: 3;
   bottom: 56px;
-  left: calc(50% + 10px);
+  left: 50%;
   width: 105px;
   height: 112px;
   transform: translateX(-50%);
@@ -486,21 +486,24 @@ h2 {
   filter: drop-shadow(0 9px 5px rgba(22, 54, 38, 0.14));
 }
 
-:is(.plant, .thread-plant-art).family-0.stage-1 { background-position: 0 0; }
-:is(.plant, .thread-plant-art).family-0.stage-2 { background-position: -105px 0; }
-:is(.plant, .thread-plant-art).family-0.stage-3 { background-position: -210px 0; }
-:is(.plant, .thread-plant-art).family-0.stage-4 { background-position: -315px 0; }
-:is(.plant, .thread-plant-art).family-0.dormant { background-position: -420px 0; }
-:is(.plant, .thread-plant-art).family-1.stage-1 { background-position: 0 -116px; }
-:is(.plant, .thread-plant-art).family-1.stage-2 { background-position: -105px -116px; }
-:is(.plant, .thread-plant-art).family-1.stage-3 { background-position: -210px -116px; }
-:is(.plant, .thread-plant-art).family-1.stage-4 { background-position: -315px -116px; }
-:is(.plant, .thread-plant-art).family-1.dormant { background-position: -420px -116px; }
-:is(.plant, .thread-plant-art).family-2.stage-1 { background-position: 0 -232px; }
-:is(.plant, .thread-plant-art).family-2.stage-2 { background-position: -105px -232px; }
-:is(.plant, .thread-plant-art).family-2.stage-3 { background-position: -210px -232px; }
-:is(.plant, .thread-plant-art).family-2.stage-4 { background-position: -315px -232px; }
-:is(.plant, .thread-plant-art).family-2.dormant { background-position: -420px -232px; }
+/* The artwork isn't a regular grid. Align each root with the center of its cell. */
+:is(.plant, .thread-plant-art) {
+  background-position: var(--sprite-x) var(--sprite-y);
+  transform-origin: center bottom;
+}
+.family-0 { --sprite-y: 0px; }
+.family-1 { --sprite-y: -112.5px; }
+.family-2 { --sprite-y: -216px; clip-path: inset(10px 0 0); }
+.stage-1 { --sprite-x: 9px; }
+.stage-2 { --sprite-x: -87px; }
+.stage-3 { --sprite-x: -190px; }
+.stage-4 { --sprite-x: -304px; }
+.family-1.stage-3 { --sprite-x: -184px; }
+.family-2.stage-3 { --sprite-x: -183px; }
+.family-2.stage-4 { --sprite-x: -298px; }
+.family-0.dormant { --sprite-x: -411px; }
+.family-1.dormant { --sprite-x: -414px; }
+.family-2.dormant { --sprite-x: -411px; }
 
 .plot-0 { top: 262px; left: 102px; }
 .plot-1 { top: 262px; right: 102px; }
@@ -513,25 +516,22 @@ h2 {
 .wildflowers {
   position: absolute;
   z-index: 4;
-  width: 92px;
-  height: 78px;
-  background-position: center;
+  width: 64px;
+  height: 48px;
+  background-position: -58px -17px;
   background-image: url("./assets/sprites/wildflowers.png");
   background-repeat: no-repeat;
-  background-size: contain;
+  background-size: 145px auto;
   pointer-events: none;
 }
 
-.wildflowers-a {
-  top: 331px;
-  left: 73px;
-}
-
-.wildflowers-b {
-  top: 190px;
-  right: 80px;
-  transform: scale(0.75);
-}
+.wildflowers:nth-child(1) { top: 220px; left: 259px; }
+.wildflowers:nth-child(2) { top: 216px; right: 247px; transform: scaleX(-1); }
+.wildflowers:nth-child(3) { top: 342px; left: 418px; transform: scale(.85); }
+.wildflowers:nth-child(4) { top: 204px; left: 194px; transform: scale(-.75,.75); }
+.wildflowers:nth-child(5) { top: 194px; right: 208px; transform: scale(.65); }
+.wildflowers:nth-child(6) { top: 301px; right: 362px; transform: scale(-.7,.7); }
+.wildflowers:nth-child(7) { top: 295px; left: 353px; transform: scale(.8); }
 
 .helper {
   position: absolute;
@@ -786,7 +786,8 @@ dialog::backdrop {
   align-self: flex-end;
   width: 105px;
   height: 112px;
-  transform: translateX(10px);
+  transform: scale(.92);
+  transform-origin: center bottom;
   background-image: url("./assets/sprites/plant-sheet.png");
   background-repeat: no-repeat;
   background-size: 525px 350px;
@@ -1152,12 +1153,12 @@ dialog::backdrop {
   position: absolute;
   bottom: 4px;
   left: 50%;
-  transform: translateX(-46%) scale(0.5);
+  transform: translateX(-50%) scale(0.5);
   transform-origin: 50% 100%;
 }
 
-.thread-list-plant-wrap .stage-1:not(.dormant) { bottom: 18px; transform: translateX(-44%) scale(.75); }
-.thread-list-plant-wrap .stage-2:not(.dormant) { bottom: 12px; transform: translateX(-45%) scale(.62); }
+.thread-list-plant-wrap .stage-1:not(.dormant) { bottom: 18px; transform: translateX(-50%) scale(.75); }
+.thread-list-plant-wrap .stage-2:not(.dormant) { bottom: 12px; transform: translateX(-50%) scale(.62); }
 
 .thread-list-copy {
   display: block;
@@ -1832,10 +1833,10 @@ dialog::backdrop {
 .thread-header { padding-right: 0; }
 .thread-header .eyebrow { padding-right: 42px; }
 .thread-plant-portrait.growth-stage-1 { --portrait-height: 64px; --portrait-width: 245px; }
-.growth-stage-1:not(.dormant) .thread-plant-art { transform: translateY(-12px); margin-right: -19px; }
+.growth-stage-1:not(.dormant) .thread-plant-art { transform: translate(-9px,-12px); margin-right: -19px; }
 .thread-plant-portrait > div span { color: #94472f; font-size: 9px; }
 .thread-plant-portrait > div strong { font-size: 14px; }
-.plant.stage-1:not(.dormant) { transform-origin: 42% 100%; transform: translateX(-50%) scale(1.25); }
+.plant.stage-1:not(.dormant) { transform: translateX(-50%) scale(1.25); }
 .entry-stream { margin: 22px 0; }
 .entry-stream:empty { margin: 0; height: 18px; }
 .thread-actions { flex-direction: row; margin-top: 16px; justify-content: space-between; }
@@ -1889,4 +1890,236 @@ dialog::backdrop {
   .bird::before { top: 23px; }
   .speech-kicker { font-size: 9px; }
   .garden-count svg { display: none; }
+}
+
+/* A rolling week of leaves, opposite Sprig on wide screens. */
+.week {
+  position: absolute;
+  z-index: 10;
+  top: 26px;
+  left: 0;
+  width: min(100%, 280px);
+  color: var(--forest);
+  text-align: center;
+}
+#week-days { display: grid; grid-template-columns: repeat(7, 1fr); }
+#week-days button {
+  background: transparent;
+  padding: 5px 0;
+  border: 0;
+  font-size: 11px;
+  color: var(--forest);
+  font-weight: 650;
+  cursor: pointer;
+}
+#week-days button:disabled { color: #526e60; cursor: default; opacity: 1; }
+#week-days button::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 20px;
+  margin: 0 auto 6px;
+  border-radius: 85% 12% 85% 12%;
+  transform: rotate(18deg);
+  background: linear-gradient(130deg, transparent 48%, #f2df96 49% 53%, transparent 54%), var(--forest);
+  transition: transform 160ms ease;
+}
+#week-days button:disabled::before {
+  background: #fffaf052;
+  box-shadow: inset 0 0 0 1.5px #214a3a52;
+}
+#week-days button:last-child { color: #974023; font-weight: 800; }
+#week-days button:last-child::before { box-shadow: inset 0 0 0 2px #c3633b; }
+#week-days button:last-child:enabled::before { background-color: #bd522c; }
+#week-days button:enabled:hover::before { transform: translateY(-3px) rotate(10deg); }
+#week-caption { margin: 5px 0 0; font: italic 14px/1.35 Georgia, serif; }
+.ritual-dialog {
+  width: min(540px, 94vw);
+  max-height: 92dvh;
+  padding: clamp(24px, 4vw, 38px);
+  border-radius: 30px;
+  background: var(--paper);
+  box-shadow: 0 24px 80px #15352a42;
+}
+.ritual-dialog .close-button { top: 14px; right: 14px; }
+.ritual-dialog h2 { font-size: clamp(28px, 5vw, 40px); }
+.ritual-intro { margin: 6px 0 16px; font: 16px/1.45 Georgia, serif; color: #486653; }
+#questions { display: grid; gap: 13px; }
+#questions label { font: 17px/1.35 Georgia, serif; }
+#questions span {
+  display: block;
+  margin-bottom: 3px;
+  font: 750 10px/1.4 system-ui;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: #984123;
+}
+#questions textarea, .destination select {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  background: #fffdf8;
+  color: var(--forest-dark);
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  font: 16px/1.45 Georgia, serif;
+}
+#questions textarea { margin-top: 6px; resize: vertical; field-sizing: content; min-height: 64px; max-height: 30vh; }
+.destination { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 700; margin-top: 16px; }
+.destination select { flex: 1; min-width: 0; background-color: #edf1e2; }
+.primary-button:disabled { opacity: .6; cursor: default; box-shadow: none; transform: none; }
+#daily .composer-footer { padding-top: 16px; gap: 8px; }
+#draft-status:empty { display: none; }
+#daily .primary-button { margin-left: auto; }
+#entry-prompt, #day-notes p {
+  color: var(--forest);
+  font: 16px/1.55 Georgia, serif;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+#entry-prompt { margin: 12px 0; padding-left: 12px; border-left: 2px solid var(--ochre); font-style: italic; }
+.saved-question { color: #536b59; font-size: .93em; }
+#day-notes article { border-top: 1px solid var(--border); margin: 16px 0; }
+#day-notes button { text-align: left; overflow-wrap: anywhere; font-size: 14px; }
+#archive-button { margin-bottom: 18px; }
+.toast { width: max-content; text-align: center; font-size: 14px; bottom: max(20px, env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: no-preference) {
+  .just-tended .plant { animation: unfurl 850ms ease-out; transform-origin: 45% 100%; }
+  @keyframes unfurl {
+    from { scale: .65; rotate: -5deg; }
+    46% { scale: 1.15; rotate: 3deg; }
+    75% { scale: .97; rotate: -1deg; }
+    to { scale: 1; rotate: 0deg; }
+  }
+}
+@media (max-width: 980px) {
+  .week { position: relative; top: auto; margin: 16px auto 0; }
+  .garden-hint { margin-top: 12px; }
+}
+@media (max-width: 680px) {
+  .ritual-dialog { padding: 24px 18px; }
+  .ritual-dialog h2 { margin-top: 12px; }
+  #daily .primary-button { margin: 0; }
+  #daily .composer-footer { text-align: center; }
+  #check-in { white-space: nowrap; }
+  .garden-board { margin-top: 14px; }
+}
+@media (max-width: 680px) and (max-height: 680px) {
+  #daily { padding-block: 18px; }
+  #daily h2 { margin-top: 8px; }
+  .ritual-intro { margin: 4px 0 10px; font-size: 15px; }
+  #questions { gap: 10px; }
+  #questions textarea { min-height: 48px; margin-top: 4px; resize: none; }
+  #daily .composer-footer { flex-direction: row; align-items: center; padding-top: 10px; }
+  #daily .primary-button { flex: none; margin-left: auto; padding-inline: 14px; }
+  #draft-status { text-align: left; }
+  .garden-stage { margin-top: 10px; }
+  .garden-hint { display: none; }
+  .week { margin-top: 8px; }
+  #week-caption { margin: 0; }
+  .garden-board { margin-top: 4px; }
+  .speech-card { padding-block: 12px; }
+  .speech-card p { margin: 6px 0 8px; }
+}
+
+/* A change of light, without dimming the writing surfaces. */
+body[data-light="morning"] {
+  background: radial-gradient(ellipse at 14% 5%, #ffedce, transparent 53%),
+    linear-gradient(#e6f1eb, #bdd8cc);
+}
+body[data-light="sunset"] {
+  background: radial-gradient(ellipse at 80% 0, #ffe2ab, transparent 52%),
+    linear-gradient(#fae0d6, #c8d9ce 72%, #b2cac0);
+}
+body[data-light="twilight"] {
+  background: radial-gradient(ellipse at 65% 30%, #eee6da, transparent 58%),
+    linear-gradient(#d1d8ea, #aecac6);
+}
+.garden-tools { display: flex; align-items: center; gap: 12px; flex: none; }
+.quick-button, .edit-note {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 0 15px;
+  min-height: 43px;
+  background: var(--paper);
+  color: var(--forest);
+  font-weight: 750;
+  font-size: 13px;
+  cursor: pointer;
+}
+.quick-button:hover, .edit-note:hover { background: var(--mint); }
+.edit-note { float: right; padding: 0 12px; min-height: 33px; margin: -5px 0 5px 8px; font-size: 12px; }
+.entry, #day-notes article { display: flow-root; }
+.found-note { background: #efd89745; border-radius: 12px; }
+#note-body, #search-notes {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 13px 15px;
+  background: #fffdf9;
+  color: var(--forest-dark);
+  font: 17px/1.55 Georgia, serif;
+  margin: 14px 0;
+}
+#note-body { resize: vertical; min-height: 130px; max-height: 42dvh; field-sizing: content; }
+#note-status { line-height: 1.4; }
+#save-note { flex-shrink: 0; }
+#search-notes { font: 16px/1.35 system-ui, sans-serif; }
+.search-hit { padding: 15px; border-radius: 17px; background: #e9f0db94; overflow-wrap: anywhere; }
+.search-hit time { display: block; font-size: 12px; color: #485e52; }
+.search-hit .options-button { margin-top: 4px; color: var(--forest); text-align: left; font-size: 15px; }
+.search-hit p { margin: 8px 0 0; font: 16px/1.45 Georgia, serif; }
+#discovery-title { overflow-wrap: anywhere; font-size: clamp(25px, 4vw, 36px); margin-top: 15px; }
+#discovery-text, #note-prompt, #discovery-question {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 18px/1.55 Georgia, serif;
+}
+#discovery-text { max-height: 32dvh; overflow: auto; padding-left: 16px; border-left: 2px solid var(--ochre); }
+#discovery-question, #note-prompt { font-style: italic; color: #465e50; }
+#discovery .text-button { font-size: 14px; justify-content: center; }
+
+/* The visitor is a separate target so its wings can move without shifting the hit area. */
+#visitor {
+  position: absolute;
+  z-index: 10;
+  top: 135px;
+  left: 138px;
+  width: 108px;
+  height: 100px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff6bd80, transparent);
+  cursor: pointer;
+}
+#visitor svg {
+  width: 56px;
+  transform: rotate(-20deg);
+  filter: drop-shadow(0 5px 4px #3c462738);
+}
+#visitor:hover svg { filter: drop-shadow(0 0 8px #fff4a2); }
+@media (prefers-reduced-motion: no-preference) {
+  #visitor svg { animation: drift 6s ease-in-out infinite, flutter 3s ease-in-out infinite; }
+  #visitor:hover svg { animation-play-state: paused; }
+  @keyframes drift { 50% { transform: translate(9px, -12px) rotate(9deg); } }
+  @keyframes flutter { 0%, 20%, 40%, 100% { scale: 1 1; } 10%, 30% { scale: .72 1; } }
+}
+@media (max-width: 680px) {
+  .garden-tools { gap: 6px; }
+  .quick-button { width: 41px; min-height: 41px; padding: 0; }
+  .quick-button span { display: none; }
+  #visitor svg { width: 72px; }
+  .garden-heading { gap: 5px; }
+  .garden-heading .eyebrow { white-space: normal; }
+}
+@media (max-width: 390px) {
+  .garden-tools .garden-count svg { display: none; }
+  .garden-heading h1 { font-size: 22px; }
 }

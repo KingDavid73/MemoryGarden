@@ -103,6 +103,78 @@ function dayNumber(value) {
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
 }
 
+// A stable set for the entire local day. Different cycle lengths vary the combinations.
+function dailyQuestions(now = Date.now()) {
+  const day = dayNumber(now);
+  const groups = [
+    [
+      "What’s the first image that comes to mind from today?",
+      "What did you notice on a familiar route?",
+      "What was happening the last time you smiled?",
+      "What did you hear when you paused for a moment?",
+      "What’s one small thing that went differently today?",
+      "What did you do today that nobody else saw?",
+      "What would you put in a snapshot of right now?",
+      "Which few minutes of today would you keep?",
+      "What did you make, fix or figure out?",
+      "What’s an ordinary detail you’d hate to forget?",
+      "What would you tell a friend about today?",
+    ],
+    [
+      "How did that feel at the time?",
+      "What’s still on your mind about it?",
+      "What took more energy than you expected?",
+      "What did you need most today?",
+      "Who or what made things a little easier?",
+      "What are you seeing differently now?",
+      "Where did you feel most like yourself?",
+      "What did you wish you’d said?",
+      "What surprised you about your reaction?",
+      "What’s worth giving yourself credit for?",
+      "What part of today could you let go of?",
+      "What would you like someone to understand?",
+      "What gave you a little breathing room?",
+    ],
+    [
+      "What’s one thing you want to remember tomorrow?",
+      "What could you make a little easier for yourself?",
+      "Who would you like to reach out to?",
+      "What would you like to make time for?",
+      "What’s something you’re curious to try next?",
+      "What can wait until another day?",
+      "What would you like to do again?",
+      "What’s a small next step you could take?",
+      "What would you like to wake up to?",
+    ],
+  ];
+  return groups.map(group => group[day % group.length]);
+}
+
+function recentDays(threads, now = Date.now()) {
+  const today = dayNumber(now);
+  const days = Array.from({length: 7}, (_, index) => {
+    const date = new Date(now);
+    date.setDate(date.getDate() + index - 6);
+    return { date, notes: [] };
+  });
+  for (const thread of threads) {
+    if (thread.status === "removed") continue;
+    for (const entry of thread.entries) {
+      days[6 + dayNumber(entry.createdAt) - today]?.notes.push({ thread, entry });
+    }
+  }
+  return days;
+}
+
+// Never silently attach a check-in to an arbitrary plant in a full bed.
+function checkInTarget(plants, full, savedId) {
+  const saved = plants.find(t => t.id === savedId);
+  if (saved) return saved.id;
+  const daily = plants.find(t => t.dailyPlant);
+  if (daily) return daily.id;
+  return full ? null : "";
+}
+
 function gardenSuggestions(state, now = Date.now()) {
   const today = dayNumber(now);
   const garden = state.gardens.find(g => g.id === state.activeGardenId);
@@ -161,4 +233,54 @@ function gardenSuggestions(state, now = Date.now()) {
   return deck;
 }
 
-if (typeof module !== "undefined") module.exports = { gardenSuggestions, journalContext, writingPrompts };
+const fieldNotes = [
+  "Find the smallest moving thing you can see. Where is it going?",
+  "Close your eyes for a breath. Which sound is farthest away?",
+  "Find a little patch of light. What color is it, really?",
+  "What’s the oldest thing within reach? How did it get here?",
+  "Listen for a sound that usually fades into the background.",
+  "Notice something someone made by hand. What detail gave it away?",
+  "Look for three different shades of the same color.",
+  "What’s growing nearby, even in a crack in the pavement?",
+  "Look up. What do you usually miss at that height?",
+  "What would a child point out first in this room?",
+  "Look for a trace of someone who was here before you.",
+  "Pick a familiar object. What would you miss about it if it disappeared?",
+];
+
+function findNotes(threads, query = "") {
+  const term = query.trim().toLocaleLowerCase();
+  const results = [];
+  for (const thread of threads) {
+    if (thread.status === "removed") continue;
+    const whole = !term || [thread.title, ...thread.tags.map(tag => tag.name)]
+      .some(text => text.toLocaleLowerCase().includes(term));
+    for (const entry of thread.entries) {
+      if (whole || entry.body.toLocaleLowerCase().includes(term)) results.push({thread, entry});
+    }
+  }
+  return results.sort((a, b) => Date.parse(b.entry.createdAt) - Date.parse(a.entry.createdAt));
+}
+
+function discoveries(threads, now = Date.now()) {
+  const today = dayNumber(now);
+  const memories = findNotes(threads).filter(({entry}) => dayNumber(entry.createdAt) < today);
+  const reflections = [
+    "What do you see in this moment that you didn’t see then?",
+    "What happened next?",
+    "What would you like to tell the person who wrote this?",
+    "Which detail brings you right back?",
+    "What’s stayed the same since then?",
+  ];
+  const deck = [];
+  for (let i = 0; i < Math.max(memories.length, fieldNotes.length); i++) {
+    if (i < memories.length) {
+      const memory = memories[(today + i) % memories.length];
+      deck.push({...memory, question: reflections[(today + i) % reflections.length]});
+    }
+    if (i < fieldNotes.length) deck.push({question: fieldNotes[(today + i) % fieldNotes.length]});
+  }
+  return deck;
+}
+
+if (typeof module !== "undefined") module.exports = { gardenSuggestions, journalContext, writingPrompts, recentDays, dailyQuestions, checkInTarget, findNotes, discoveries };

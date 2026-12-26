@@ -65,6 +65,24 @@ let suggestionRequest = 0;
 let modelRetryAt = 0;
 let availabilityCheck = null;
 let pendingListPrompt = "";
+let unplanted = null;
+const daily = document.querySelector("#daily");
+const dailyForm = document.querySelector("#daily-form");
+const dailyButton = document.querySelector("#check-in");
+const destination = document.querySelector("#destination");
+const draftStatus = document.querySelector("#draft-status");
+const dayDialog = document.querySelector("#day-dialog");
+const entryPrompt = document.querySelector("#entry-prompt");
+const noteDialog = document.querySelector("#note-dialog");
+const noteForm = document.querySelector("#note-form");
+const noteBody = document.querySelector("#note-body");
+const noteStatus = document.querySelector("#note-status");
+const notePlant = document.querySelector("#note-plant");
+const notePrompt = document.querySelector("#note-prompt");
+const searchNotes = document.querySelector("#search-notes");
+const discovery = document.querySelector("#discovery");
+let editing = null;
+let discoveryIndex = 0;
 
 async function modelAvailable() {
   if (!online || !navigator.onLine || Date.now() < modelRetryAt) return false;
@@ -230,6 +248,7 @@ function activeThreads() {
 }
 
 function threadById(id) {
+  if (unplanted && unplanted.id === id) return unplanted;
   return state.threads.find((thread) => thread.id === id);
 }
 
@@ -281,6 +300,9 @@ function renderGarden() {
     : threads.length ? "Tend a plant or start a thought in an empty plot."
     : "Choose an empty plot to plant a thought.";
   elements.threadCount.textContent = threads.length;
+  renderWeek();
+  document.body.dataset.light = gardenLight(new Date().getHours());
+  elements.archiveButton.disabled = !state.threads.some(t => t.gardenId === garden.id && t.status !== "removed");
   elements.plots.replaceChildren();
 
   for (let plotIndex = 0; plotIndex < MAX_PLOTS; plotIndex += 1) {
@@ -311,7 +333,213 @@ function renderGarden() {
   renderThreadList();
 }
 
+function renderWeek() {
+  const week = recentDays(state.threads);
+  const strip = document.querySelector("#week-days");
+  strip.replaceChildren();
+  const count = week.filter(day => day.notes.length).length;
+  const meadow = document.querySelector("#meadow");
+  meadow.replaceChildren();
+  for (let i = 0; i < count; i++) {
+    const flowers = document.createElement("span");
+    flowers.className = "wildflowers";
+    meadow.append(flowers);
+  }
+  for (const {date, notes} of week) {
+    const day = document.createElement("button");
+    const label = date.toLocaleDateString(undefined, {weekday: "short"});
+    day.textContent = label;
+    day.disabled = !notes.length;
+    day.title = formatDate(date) + " · " + notes.length + (notes.length === 1 ? " note" : " notes");
+    day.setAttribute("aria-label", day.title);
+    day.onclick = () => showDay(date, notes);
+    strip.append(day);
+  }
+  const today = week.at(-1).notes;
+  document.querySelector("#week-caption").textContent = count
+    ? `${count} ${count === 1 ? "day" : "days"} tended · Tap a leaf to read`
+    : "Wildflowers grow each day you write";
+  dailyButton.textContent = getDraft() ? "Resume check-in"
+    : today.some(({entry}) => entry.checkIn) ? "Today’s notes" : "Daily check-in";
+}
+
+function gardenLight(hour) {
+  if (hour < 6 || hour >= 20) return "twilight";
+  if (hour >= 17) return "sunset";
+  if (hour < 10) return "morning";
+  return "day";
+}
+
+function explore() {
+  const deck = discoveries(state.threads);
+  const {entry, thread, question} = deck[discoveryIndex++ % deck.length];
+  const old = thread && (thread.status !== "active" || thread.gardenId !== state.activeGardenId);
+  document.querySelector("#discovery-date").textContent = entry ? formatDate(entry.createdAt) : "A field note from Sprig";
+  document.querySelector("#discovery-title").textContent = thread?.title || "Pause and notice";
+  const excerpt = document.querySelector("#discovery-text");
+  excerpt.hidden = !entry;
+  excerpt.textContent = entry?.body || "";
+  document.querySelector("#discovery-question").textContent = question;
+  const respond = document.querySelector("#respond");
+  respond.textContent = entry && !old ? "Add a reflection" : "Write a note";
+  respond.onclick = () => {
+    discovery.close();
+    if (entry && !old) openThread(thread.id, question);
+    else quickNote(old ? thread.title + " · " + question : question);
+  };
+  if (!discovery.open) discovery.showModal();
+  discovery.scrollTop = 0;
+}
+
+function showDay(date, notes) {
+  document.querySelector("#day-heading").textContent = formatDate(date);
+  const list = document.querySelector("#day-notes");
+  list.replaceChildren();
+  for (const {thread, entry} of [...notes].sort((a,b) => Date.parse(a.entry.createdAt) - Date.parse(b.entry.createdAt))) {
+    const item = document.createElement("article");
+    const link = document.createElement("button");
+    link.className = "options-button";
+    link.textContent = thread.title + " ↗";
+    link.onclick = () => { dayDialog.close(); openThread(thread.id, "", entry); };
+    item.append(link, editButton(thread, entry), noteText(entry));
+    list.append(item);
+  }
+  const write = document.querySelector("#day-write");
+  write.hidden = dayNumber(date) !== dayNumber(Date.now());
+  write.textContent = notes.some(({entry}) => entry.checkIn) ? "Add another check-in" : "Write a check-in";
+  if (!dayDialog.open) dayDialog.showModal();
+  dayDialog.scrollTop = 0;
+}
+
+// Keep unfinished reflections in this tab only, outside journal exports and model context.
+function draftKey() { return "memory-garden:daily:" + state.activeGardenId; }
+function getDraft() {
+  try { return JSON.parse(sessionStorage.getItem(draftKey())); }
+  catch { return null; }
+}
+function clearDraft() {
+  try { sessionStorage.removeItem(draftKey()); } catch { /* storage unavailable */ }
+}
+function answers() {
+  return [...dailyForm.querySelectorAll("textarea")].map(field => field.value);
+}
+function rememberDraft() {
+  const values = answers();
+  const started = values.some(value => value.trim());
+  dailyForm.querySelector("button").disabled = !started;
+  draftStatus.textContent = "";
+  if (!started) return clearDraft();
+  try {
+    sessionStorage.setItem(draftKey(), JSON.stringify({
+      values, date: dailyForm.dataset.date, plant: destination.value,
+    }));
+    draftStatus.textContent = "Draft kept in this tab";
+  } catch {
+    draftStatus.textContent = "Draft unavailable. Save before leaving.";
+  }
+}
+
+function startDaily() {
+  const draft = getDraft();
+  const now = Date.now();
+  dailyForm.dataset.date = draft?.date || new Date(now).toISOString();
+  document.querySelector("#daily-date").textContent = formatDate(now);
+  const fields = document.querySelector("#questions");
+  fields.replaceChildren();
+  dailyQuestions(dailyForm.dataset.date).forEach((question, index) => {
+    const label = document.createElement("label");
+    const caption = document.createElement("span");
+    caption.textContent = ["Notice", "Reflect", "Look ahead"][index];
+    const input = document.createElement("textarea");
+    input.rows = 2;
+    input.value = draft?.values[index] || "";
+    label.append(caption, question, input);
+    fields.append(label);
+  });
+  const plants = activeThreads();
+  const full = nextEmptyPlot() === null;
+  const target = checkInTarget(plants, full, draft?.plant);
+  destination.replaceChildren();
+  if (!plants.some(t => t.dailyPlant) && !full) destination.add(new Option("Daily reflections · new plant", ""));
+  for (const plant of plants) destination.add(new Option(plant.title, plant.id));
+  if (target === null) {
+    destination.add(new Option("Choose a plant", ""), 0);
+    destination.options[0].disabled = true;
+    destination.selectedIndex = 0;
+  } else destination.value = target;
+  rememberDraft();
+  daily.showModal();
+  daily.scrollTop = 0;
+}
+
+async function submitDaily(event) {
+  event.preventDefault();
+  const questions = dailyQuestions(dailyForm.dataset.date);
+  const responses = answers().map((value, index) => ({ question: questions[index], answer: value.trim() }))
+    .filter(response => response.answer);
+  if (!responses.length) return;
+  const body = responses.map(({question, answer}) => question + "\n" + answer).join("\n\n");
+  let thread = activeThreads().find(t => t.id === destination.value);
+  if (!thread) {
+    const plot = nextEmptyPlot();
+    if (plot === null) {
+      draftStatus.textContent = "Choose a plant for this note.";
+      destination.focus();
+      return;
+    }
+    thread = newPlant(plot);
+    thread.title = "Daily reflections";
+    thread.dailyPlant = true;
+  }
+  await saveNote(thread, body, daily, draftStatus, responses.map(response => response.question));
+}
+
+function searchJournal() {
+  const term = searchNotes.value.trim();
+  if (!term) return renderThreadList();
+  const matches = findNotes(state.threads, term);
+  const list = elements.threadList;
+  list.replaceChildren();
+  document.querySelector(".thread-list-intro").textContent = matches.length
+    ? `${matches.length} ${matches.length === 1 ? "note" : "notes"} across all seasons`
+    : "No notes found. Try a different word or tag.";
+  let offset = 0;
+  function more() {
+    for (const {thread, entry} of matches.slice(offset, offset + 20)) {
+      const item = document.createElement("article");
+      item.className = "search-hit";
+      const link = document.createElement("button");
+      link.className = "options-button";
+      link.textContent = thread.title + " ↗";
+      link.onclick = () => {
+        elements.threadListDialog.close();
+        openThread(thread.id, "", entry);
+      };
+      const date = document.createElement("time");
+      date.textContent = formatDate(entry.createdAt);
+      const snippet = document.createElement("p");
+      const pos = Math.max(0, entry.body.toLocaleLowerCase().indexOf(term.toLocaleLowerCase()) - 38);
+      snippet.textContent = (pos ? "…" : "") + entry.body.slice(pos, pos + 130) +
+        (entry.body.length > pos + 130 ? "…" : "");
+      item.append(editButton(thread, entry), date, link, snippet);
+      list.append(item);
+    }
+    offset += 20;
+    if (offset < matches.length) {
+      const next = document.createElement("button");
+      next.className = "text-button";
+      next.textContent = "Show more notes";
+      next.onclick = () => { next.remove(); more(); };
+      list.append(next);
+    }
+  }
+  more();
+}
+
 function renderThreadList() {
+  searchNotes.hidden = !!pendingListPrompt;
+  document.querySelector(".thread-list-intro").textContent = pendingListPrompt
+    ? "Choose a plant for Sprig’s prompt." : "Choose a plant or search every season.";
   const threads = [...activeThreads()].sort(
     (a, b) => new Date(b.updatedAt) - new Date(a.updatedAt),
   );
@@ -358,9 +586,9 @@ function renderThreadList() {
   }
 }
 
-async function plantThread(plotIndex, initialPrompt = "") {
+function newPlant(plotIndex) {
   const now = new Date().toISOString();
-  const thread = {
+  return {
     id: uid("thread"),
     gardenId: state.activeGardenId,
     plotIndex,
@@ -372,18 +600,12 @@ async function plantThread(plotIndex, initialPrompt = "") {
     tags: [],
     entries: [],
   };
+}
+
+function plantThread(plotIndex, initialPrompt = "") {
   if (activeThreads().some(t => t.plotIndex === plotIndex)) return;
-  state.threads.push(thread);
-  try {
-    await saveState();
-  } catch {
-    state.threads = state.threads.filter((item) => item.id !== thread.id);
-    showToast("Could not save this plant. Check that browser storage is allowed.");
-    return;
-  }
-  renderGarden();
-  deck = null;
-  openThread(thread.id, initialPrompt);
+  unplanted = newPlant(plotIndex);
+  openThread(unplanted.id, initialPrompt);
 }
 
 function nextEmptyPlot() {
@@ -394,20 +616,24 @@ function nextEmptyPlot() {
   return null;
 }
 
-function openThread(id, initialPrompt = "") {
+function openThread(id, initialPrompt = "", targetEntry = null) {
   const thread = threadById(id);
   if (!thread) return;
   openThreadId = id;
-  elements.threadDate.textContent = `Planted ${formatDate(thread.createdAt)}`;
-  elements.threadTitle.value = thread.title;
+  const planting = thread === unplanted;
+  elements.threadDate.textContent = planting ? "Plant a thought" : `Planted ${formatDate(thread.createdAt)}`;
+  elements.threadTitle.value = planting ? "" : thread.title;
+  elements.threadTitle.placeholder = "Title (optional)";
   renderGrowth(thread);
+  elements.threadPlantPortrait.hidden = planting;
+  elements.tagsToggle.hidden = planting;
   reflection.hidden = true;
   reflect.hidden = !online || !thread.entries.length;
-  elements.saveStatus.textContent = "Saved on this device";
+  elements.saveStatus.textContent = planting ? "Your first note plants the seed." : "Saves on this device";
   elements.threadTitle.readOnly = thread.status !== "active" || thread.gardenId !== state.activeGardenId;
   elements.tagEditor.querySelector(".tag-add").hidden = elements.threadTitle.readOnly;
   elements.tagInput.value = "";
-  renderEditor(thread, initialPrompt);
+  renderEditor(thread, initialPrompt, targetEntry);
 }
 
 function renderGrowth(thread) {
@@ -421,30 +647,150 @@ function renderGrowth(thread) {
   elements.threadGrowthLabel.textContent = growthLabel(thread);
 }
 
-function renderEditor(thread, initialPrompt) {
+function renderEditor(thread, initialPrompt, targetEntry) {
   elements.entryInput.value = "";
-  elements.entryInput.placeholder = initialPrompt
-    ? `Sprig suggests: ${initialPrompt}`
-    : "Let the thought arrive as it is…";
+  entryPrompt.textContent = initialPrompt;
+  entryPrompt.hidden = !initialPrompt;
+  elements.entryInput.placeholder = "Let the thought arrive as it is…";
+  elements.entryForm.querySelector("button").textContent = thread === unplanted ? "Plant this thought" : "Tend this thought";
   elements.tagEditor.hidden = true;
   elements.tagsToggle.setAttribute("aria-expanded", "false");
   const editable = thread.status === "active" && thread.gardenId === state.activeGardenId;
-  elements.threadActions.hidden = !editable;
+  elements.threadActions.hidden = !editable || thread === unplanted;
   elements.entryForm.hidden = !editable;
   elements.threadTitle.readOnly = !editable;
   renderEntries(thread);
   renderTags(thread);
   elements.threadDialog.showModal();
+  document.querySelector(".thread-paper").scrollTop = 0;
   resizeThreadTitle();
+  if (targetEntry) {
+    const item = elements.entryStream.children[thread.entries.indexOf(targetEntry)];
+    item?.scrollIntoView({block: "center"});
+    item?.classList.add("found-note");
+    return;
+  }
   if (!editable) return;
   window.setTimeout(() => {
-    if (elements.threadDialog.open) elements.entryInput.focus();
+    if (elements.threadDialog.open && openThreadId === thread.id) elements.entryInput.focus();
   }, 100);
 }
 
 function resizeThreadTitle() {
   elements.threadTitle.style.height = "auto";
   elements.threadTitle.style.height = `${elements.threadTitle.scrollHeight}px`;
+}
+
+function noteText(entry) {
+  const body = document.createElement("p");
+  const questions = new Set(Array.isArray(entry.questions) ? entry.questions : []);
+  for (const line of entry.body.split("\n")) {
+    if (body.hasChildNodes()) body.append("\n");
+    if (questions.has(line)) {
+      const prompt = document.createElement("em");
+      prompt.className = "saved-question";
+      prompt.textContent = line;
+      body.append(prompt);
+    } else body.append(line);
+  }
+  return body;
+}
+
+function editButton(thread, entry) {
+  const edit = document.createElement("button");
+  edit.className = "edit-note";
+  edit.type = "button";
+  edit.textContent = "Edit";
+  edit.setAttribute("aria-label", "Edit note from " + formatDate(entry.createdAt, true));
+  edit.onclick = () => {
+    editing = {thread, entry};
+    showNoteEditor(entry.body);
+  };
+  return edit;
+}
+
+function quickNote(prompt = "") {
+  editing = null;
+  const plants = activeThreads();
+  const previous = plants.find(t => t.quickPlant);
+  notePlant.replaceChildren();
+  if (!previous) {
+    const full = nextEmptyPlot() === null;
+    const option = new Option(full ? "Choose a plant" : "Quick notes · new", "");
+    option.disabled = full;
+    notePlant.add(option);
+  }
+  for (const plant of plants) notePlant.add(new Option(plant.title, plant.id));
+  notePlant.value = previous?.id || "";
+  showNoteEditor("", prompt);
+}
+
+function showNoteEditor(value, prompt = "") {
+  document.querySelector("#note-heading").textContent = editing ? "Edit note" : "Quick note";
+  document.querySelector("#note-date").textContent = formatDate(editing?.entry.createdAt || Date.now());
+  document.querySelector("#note-target").hidden = !!editing;
+  document.querySelector("#save-note").textContent = editing ? "Save changes" : "Save note";
+  notePrompt.hidden = !prompt;
+  notePrompt.textContent = prompt;
+  noteBody.value = value;
+  noteStatus.textContent = editing ? "Keeps the original date" : "Saves on this device";
+  noteDialog.showModal();
+  noteBody.focus();
+  noteBody.setSelectionRange(value.length, value.length);
+}
+
+async function submitNote(event) {
+  event.preventDefault();
+  const body = noteBody.value.trim();
+  if (savingNote) return;
+  if (!body) {
+    noteStatus.textContent = "Add a few words first.";
+    return;
+  }
+  if (!editing) {
+    let thread = activeThreads().find(t => t.id === notePlant.value);
+    if (!thread) {
+      const plot = nextEmptyPlot();
+      if (plot === null) {
+        noteStatus.textContent = "Choose a plant to save this note.";
+        notePlant.focus();
+        return;
+      }
+      thread = newPlant(plot);
+      thread.title = "Quick notes";
+      thread.quickPlant = true;
+    }
+    return saveNote(thread, body, noteDialog, noteStatus);
+  }
+  const {thread, entry} = editing;
+  if (body === entry.body) return noteDialog.close();
+  const previous = {body: entry.body, editedAt: entry.editedAt};
+  savingNote = true;
+  noteDialog.inert = true;
+  entry.body = body;
+  entry.editedAt = new Date().toISOString();
+  try {
+    await saveState();
+  } catch {
+    Object.assign(entry, previous);
+    noteStatus.textContent = "Couldn’t save. Your changes are still here.";
+    return;
+  } finally {
+    savingNote = false;
+    noteDialog.inert = false;
+  }
+  noteDialog.close();
+  if (elements.threadDialog.open) {
+    renderEntries(thread);
+    reflection.hidden = true;
+    const item = elements.entryStream.children[thread.entries.indexOf(entry)];
+    item.classList.add("found-note");
+    item.scrollIntoView({block: "nearest"});
+  } else if (dayDialog.open) {
+    const day = recentDays(state.threads).find(d => d.notes.some(n => n.entry === entry));
+    if (day) showDay(day.date, day.notes);
+    else dayDialog.close();
+  } else if (elements.threadListDialog.open) searchJournal();
 }
 
 function renderEntries(thread) {
@@ -458,10 +804,8 @@ function renderEntries(thread) {
     article.className = "entry";
     const time = document.createElement("time");
     time.dateTime = entry.createdAt;
-    time.textContent = formatDate(entry.createdAt, true);
-    const body = document.createElement("p");
-    body.textContent = entry.body;
-    article.append(time, body);
+    time.textContent = formatDate(entry.createdAt, true) + (entry.editedAt ? " · Edited" : "");
+    article.append(editButton(thread, entry), time, noteText(entry));
     elements.entryStream.append(article);
   }
 }
@@ -492,42 +836,70 @@ async function submitEntry(event) {
   const body = elements.entryInput.value.trim();
   if (!thread || !body) return;
 
+  await saveNote(thread, body, elements.threadDialog, elements.saveStatus);
+}
+
+let savingNote = false;
+async function saveNote(thread, body, dialog, status, questions = []) {
+  if (savingNote) return;
+  savingNote = true;
+  dialog.inert = true;
+  const planting = !state.threads.includes(thread);
+  const resting = isDormant(thread);
   const before = { title: thread.title, updatedAt: thread.updatedAt };
-  if (elements.entryInput.readOnly) return;
-  elements.entryInput.readOnly = true;
   const now = new Date().toISOString();
-  thread.entries.push({ id: uid("entry"), createdAt: now, body });
+  const entry = { id: uid("entry"), createdAt: now, body };
+  const checkIn = questions.length > 0;
+  if (checkIn) Object.assign(entry, { checkIn, questions });
+  if (planting) state.threads.push(thread);
+  thread.entries.push(entry);
   thread.updatedAt = now;
-  if (
-    thread.title === "A new thought" &&
-    body.length > 0
-  ) {
-    thread.title =
-      body.split(/[.!?\n]/)[0].trim().slice(0, 55) || "A new thought";
-    elements.threadTitle.value = thread.title;
+  if (thread.title === "A new thought" && !checkIn) {
+    const line = body.split(/[.!?\n]/)[0].trim() || body;
+    thread.title = line.length > 55
+      ? line.slice(0, 54).replace(/\s+\S*$/, "") + "…" : line;
   }
 
   try {
     await saveState();
   } catch {
     thread.entries.pop();
+    if (planting) state.threads = state.threads.filter(item => item !== thread);
     Object.assign(thread, before);
-    elements.threadTitle.value = before.title;
-    elements.entryInput.readOnly = false;
-    elements.saveStatus.textContent = "Not saved — please try again. Your text is still here.";
+    status.textContent = "Not saved — please try again. Your text is still here.";
     return;
+  } finally {
+    savingNote = false;
+    dialog.inert = false;
   }
-  elements.entryInput.readOnly = false;
-  elements.entryInput.value = "";
-  elements.entryInput.placeholder = "Let the thought arrive as it is…";
-  elements.saveStatus.textContent = online ? "Saved locally · noticing themes…" : "Saved on this device";
-  renderGrowth(thread);
-  resizeThreadTitle();
-  reflect.hidden = !online;
-  reflection.hidden = true;
-  renderEntries(thread);
+  if (checkIn) clearDraft();
+  else if (dialog === noteDialog) noteBody.value = "";
+  else elements.entryInput.value = "";
+  dialog.close();
+  unplanted = null;
+  openThreadId = null;
   renderGarden();
-  requestSuggestion();
+  const plot = elements.plots.querySelector(".plot-" + thread.plotIndex);
+  plot.classList.add("just-tended");
+  plot.focus({ preventScroll: true });
+  const count = thread.entries.length;
+  const reward = resting ? "Your plant is awake again." : [
+    "A new seed has taken root.", "Your plant has new leaves.",
+    "Your plant is growing taller.", "Your plant is in bloom!",
+  ][count - 1] || `You’ve tended this plant ${count} times.`;
+  showToast("Saved on this device");
+  ++suggestionRequest;
+  deck = null;
+  deckDay = dayNumber(now);
+  currentSuggestion = { kind: "today" };
+  elements.usePromptButton.textContent = "Read today’s notes";
+  const endings = [
+    "This is a good place to pause.",
+    "I’ll keep watch until next time.",
+    "Thanks for spending a moment here.",
+    "See you next time you stop by.",
+  ];
+  typeSuggestion(reward + " " + endings[(dayNumber(now) + count) % endings.length], true);
   if (online) analyzeEntry(thread, body);
 }
 
@@ -548,9 +920,8 @@ async function analyzeEntry(thread, body) {
     }
     await saveState();
     if (openThreadId === thread.id) renderTags(thread);
-    if (openThreadId === thread.id) elements.saveStatus.textContent = "Saved locally · themes updated";
   } catch {
-    if (openThreadId === thread.id) elements.saveStatus.textContent = "Saved locally · theme check skipped";
+    // Optional tagging never blocks the local save.
   }
 }
 
@@ -572,6 +943,7 @@ async function updateThreadTitle() {
   if (!thread) return;
   if (elements.threadTitle.readOnly) return;
   thread.title = elements.threadTitle.value.trim() || "A new thought";
+  if (thread === unplanted) return;
   await saveState();
   renderGarden();
   requestSuggestion();
@@ -580,12 +952,17 @@ async function updateThreadTitle() {
 async function harvestThread() {
   const thread = threadById(openThreadId);
   if (!thread) return;
+  if (elements.entryInput.value.trim()) {
+    elements.saveStatus.textContent = "Save or clear your note before harvesting.";
+    elements.entryInput.focus();
+    return;
+  }
   thread.status = "harvested";
   thread.updatedAt = new Date().toISOString();
   await saveState();
   elements.threadDialog.close();
   renderGarden();
-  showToast("Thread harvested. It remains part of this garden.");
+  showToast("Harvested · Read it again in Tree rings.");
   requestSuggestion();
 }
 
@@ -695,6 +1072,7 @@ function renderRings() {
 }
 
 async function archiveGarden() {
+  if (getDraft() && !confirm("Your unfinished check-in won’t carry over. Archive anyway?")) return;
   const garden = activeGarden();
   const now = new Date().toISOString();
   garden.archivedAt = now;
@@ -775,6 +1153,12 @@ function typeSuggestion(text, immediate = false) {
 function useSuggestion() {
   if (!currentSuggestion) return;
   ++suggestionRequest;
+  if (currentSuggestion.kind === "today") {
+    const today = recentDays(state.threads).at(-1);
+    if (today.notes.length) showDay(today.date, today.notes);
+    else requestSuggestion();
+    return;
+  }
   if (currentSuggestion.kind === "list") {
     elements.threadListButton.click();
     return;
@@ -792,8 +1176,8 @@ function useSuggestion() {
   }
   const plotIndex = nextEmptyPlot();
   if (plotIndex === null) {
-    renderThreadList();
     pendingListPrompt = suggestionText;
+    renderThreadList();
     elements.threadListDialog.showModal();
     showToast("Choose a thought to write in, or harvest a plant for a new topic.");
     return;
@@ -870,6 +1254,42 @@ async function importJournal(event) {
 }
 
 function bindEvents() {
+  document.querySelector("#quick-note").onclick = () => quickNote();
+  document.querySelector("#visitor").onclick = explore;
+  document.querySelector("#wander").onclick = explore;
+  searchNotes.oninput = searchJournal;
+  noteForm.onsubmit = submitNote;
+  noteDialog.oncancel = event => {
+    const changed = noteBody.value !== (editing?.entry.body || "");
+    if (savingNote || (changed && !confirm("Discard your unsaved changes?"))) event.preventDefault();
+  };
+  noteDialog.querySelector("form").onsubmit = noteDialog.oncancel;
+  for (const form of [noteForm, dailyForm, elements.entryForm]) {
+    form.addEventListener("keydown", event => {
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        if (!event.repeat) form.requestSubmit();
+      }
+    });
+  }
+  dailyButton.onclick = () => {
+    const today = recentDays(state.threads).at(-1);
+    if (!getDraft() && today.notes.some(({entry}) => entry.checkIn)) showDay(today.date, today.notes);
+    else startDaily();
+  };
+  dailyForm.oninput = rememberDraft;
+  dailyForm.onsubmit = submitDaily;
+  daily.onclose = renderWeek;
+  document.querySelector("#day-write").onclick = () => { dayDialog.close(); startDaily(); };
+  daily.oncancel = event => { if (savingNote) event.preventDefault(); };
+  elements.threadDialog.oncancel = event => {
+    if (savingNote || (elements.entryInput.value.trim() && !confirm("Discard your unsaved note?"))) event.preventDefault();
+  };
+  elements.threadDialog.querySelector("form").onsubmit = elements.threadDialog.oncancel;
+  elements.threadDialog.onclose = () => {
+    unplanted = null;
+    openThreadId = null;
+  };
   const stage = document.querySelector(".garden-stage");
   function fitBoard() {
     const scale = window.innerWidth <= 980
@@ -902,12 +1322,15 @@ function bindEvents() {
       if (openThreadId === thread.id) reflection.textContent = "Online reflection unavailable. Your notes are here on this device.";
     } finally { reflect.disabled = false; }
   };
-  document.addEventListener("visibilitychange", () => {
+  function refreshDay() {
+    document.body.dataset.light = gardenLight(new Date().getHours());
     if (!document.hidden && deckDay !== dayNumber(Date.now())) {
       renderGarden();
       requestSuggestion();
     }
-  });
+  }
+  document.addEventListener("visibilitychange", refreshDay);
+  window.setInterval(refreshDay, 60000);
   document.querySelector("#export-journal").addEventListener("click", exportJournal);
   document.querySelector("#import-journal").addEventListener("click", () => document.querySelector("#journal-file").click());
   document.querySelector("#journal-file").addEventListener("change", importJournal);
@@ -930,6 +1353,7 @@ function bindEvents() {
   elements.ringsButton.addEventListener("click", openTreeRings);
   elements.treeRingsTree.addEventListener("click", openTreeRings);
   elements.archiveButton.addEventListener("click", () => {
+    elements.ringsDialog.close();
     elements.archiveDialog.showModal();
   });
   elements.cancelArchiveButton.addEventListener("click", () =>
@@ -941,8 +1365,10 @@ function bindEvents() {
   elements.usePromptButton.addEventListener("click", useSuggestion);
   elements.threadListButton.addEventListener("click", () => {
     pendingListPrompt = "";
+    searchNotes.value = "";
     renderThreadList();
     elements.threadListDialog.showModal();
+    document.querySelector(".thread-list-card").scrollTop = 0;
   });
 }
 
