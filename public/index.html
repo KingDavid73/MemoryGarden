@@ -10,7 +10,7 @@
     />
     <title>Memory Garden</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=28" />
+    <link rel="stylesheet" href="./styles.css?v=29" />
   </head>
   <body>
     <div class="page-texture" aria-hidden="true"></div>
@@ -133,8 +133,12 @@
       <form method="dialog"><button class="close-button" aria-label="Close note"></button></form>
       <form id="note-form">
         <p class="eyebrow" id="note-date"></p>
-        <h2 id="note-heading">Quick note</h2>
-        <p id="note-prompt" hidden></p>
+        <div class="writing-tools">
+          <h2 id="note-heading">Quick note</h2>
+          <button type="button" id="ask-note" class="options-button" title="Ask about this draft on this device">Ask Sprig</button>
+          <button type="button" id="hide-note-prompt" class="options-button" hidden>Hide prompt</button>
+        </div>
+        <p id="note-prompt" aria-live="polite" hidden></p>
         <textarea id="note-body" rows="5" required aria-label="Note" placeholder="A sentence is enough…" autofocus></textarea>
         <label class="destination" id="note-target">Save to <select id="note-plant"></select></label>
         <div class="composer-footer">
@@ -231,7 +235,7 @@
         <form class="entry-composer" id="entry-form">
           <div class="writing-tools">
             <label for="entry-input">What’s on your mind?</label>
-            <button type="button" id="ask-follow" class="options-button" hidden>Ask Sprig</button>
+            <button type="button" id="ask-follow" class="options-button" title="Ask about this draft on this device" hidden>Ask Sprig</button>
             <button type="button" id="hide-prompt" class="options-button" hidden>Hide prompt</button>
           </div>
           <p id="entry-prompt" aria-live="polite" hidden></p>
@@ -336,7 +340,7 @@
     </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="./suggestions.js?v=28"></script>
-    <script src="./app.js?v=28"></script>
+    <script src="./suggestions.js?v=29"></script>
+    <script src="./app.js?v=29"></script>
   </body>
 </html>

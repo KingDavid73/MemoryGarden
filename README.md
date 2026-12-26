@@ -16,9 +16,9 @@ Entries live in IndexedDB in the browser profile or app, separately from the HTM
 
 ## Writing with Sprig
 
-Tap the bird to cycle through 120 general questions and timely nudges. Daily check-ins draw from 51 questions. **Ask Sprig** inside a plant offers a follow-up based on its latest note. Switch questions or hide the prompt without changing your draft. After saving, **Keep writing** opens the same plant with just the question above the editor.
+Tap the bird to cycle through 120 general questions and timely nudges. Daily check-ins draw from 51 questions. Use **Ask Sprig** in Quick note or in a plant, even on your first sentence. Tapping it checks your draft on this device, without saving or sending it. Switch questions or hide the prompt without changing your draft. After saving, **Keep writing** opens the same plant with just the question above the editor.
 
-Sprig uses simple English word and phrase matches on this device. It checks answers (not the check-in questions), titles and tags, and looks for themes on separate writing days in the last two weeks. There are 92 ready-written follow-ups for different situations. No mood labels or profile are stored.
+Sprig uses English word and phrase matches, with over 150 ready-written follow-ups. It can pick up on a plan becoming an attempt, a choice being made, or themes on separate writing days in the past two weeks. A brief reply like “not now” lets the conversation rest. Sprig considers the question you answered to make sense of short replies, but only your own words count toward tone. Outside daily check-ins, this question context clears on reload and isn't in your backup. No model download, stored mood labels or profile.
 
 When Sprig notices difficult language, it avoids automatic reminders, harvest suggestions and butterfly excerpts for that whole plant, even in later seasons. Today and tomorrow, you get a quieter set of 24 prompts instead of reminders. You can still read the notes in your journal and ask for a question yourself. Matching can miss nuance or be overly cautious. Use **Keep out of suggestions** on any plant to exclude it yourself, including in Quick notes, Daily reflections and past seasons. This setting travels with JSON backups. It does not hide or encrypt the plant.
 

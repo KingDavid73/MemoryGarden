@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   cueFor, answerText, canResurface, gardenSuggestions, writingPrompts,
   followUps, discoveries, journalContext, findNotes, savedResponse, dailyQuestions, needsQuiet,
+  rememberQuestion, draftQuestions,
 } = require("../public/suggestions");
 
 const now = new Date(2026, 5, 2, 12);
@@ -165,4 +166,73 @@ test("requested follow-ups vary with the note, stay distinct, and respect a quie
   assert.notEqual(followUps(thread, now)[0], questions[0]);
   thread.keepQuiet = true;
   assert.deepEqual(followUps(thread, now), []);
+});
+
+test("a short reply uses the actual question without adding it to stored notes or excerpts", () => {
+  const entry = note("Sam.");
+  const thread = plant("Piano", [entry]);
+  const before = JSON.stringify(thread);
+  rememberQuestion(entry, "Who taught you a habit you still have?");
+  const follow = savedResponse(thread, now);
+  assert.equal(follow.kind, "follow");
+  assert.match(follow.question, /they do/);
+  assert.equal(JSON.stringify(thread), before);
+  assert.deepEqual(journalContext(garden(thread)).threads[0].excerpts, ["Sam."]);
+  entry.body = "I bought a camera";
+  assert.doesNotMatch(followUps(thread, now)[0], /they do/);
+});
+
+test("conversation looks for an actual turn and doesn't connect unrelated quick notes", () => {
+  const thread = plant("Choices", [note("I feel torn between two trips.", 2), note("I decided to go north.")]);
+  assert.match(savedResponse(thread, now).question, /tipped the balance/);
+  thread.entries = [note("I want to build a website.", 1), note("I tried it.")];
+  assert.match(savedResponse(thread, now).question, /imagined/);
+  assert.doesNotMatch(followUps({...thread, quickPlant: true}, now)[0], /imagined/);
+  thread.entries[1].body = "I haven’t tried it yet.";
+  assert.doesNotMatch(followUps(thread, now)[0], /imagined/);
+  thread.entries[1].body = "I tried it but feel hopeless.";
+  assert.equal(savedResponse(thread, now).kind, "pause");
+  assert.ok(!followUps(thread, now).some(q => /website|imagined|project/.test(q)));
+});
+
+test("draft questions stay local, avoid repeating the prompt and protect muted or difficult text", () => {
+  const thread = plant("Quick notes", []);
+  const before = structuredClone(thread);
+  const first = draftQuestions(thread, "My guitar", "", now);
+  assert.match(first[0], /play|fingers/);
+  assert.ok(!draftQuestions(thread, "My guitar", first[0], now).includes(first[0]));
+  assert.match(draftQuestions(thread, "Rain.", "What did you hear?", now)[0], /rain/);
+  assert.deepEqual(draftQuestions({...thread, keepQuiet: true}, "Rain.", "", now), []);
+  assert.ok(!draftQuestions(thread, "I feel lonely playing guitar.", "", now).some(q => /play|fingers/.test(q)));
+  assert.deepEqual(thread, before);
+});
+
+test("brief refusals and completed exchanges get a pause, not another question", () => {
+  for (const body of ["Not now.", "I’d rather not", "No.", "Just listen", "Nothing"]) {
+    const thread = plant("Guitar", [note(body)]);
+    assert.equal(savedResponse(thread, now).kind, "pause");
+    assert.deepEqual(followUps(thread, now), []);
+    assert.ok(!gardenSuggestions(garden(thread), now).some(card => card.threadId));
+  }
+  const entry = note("No rain today.");
+  const next = note("A lawn mower.");
+  const thread = plant("Weather", [entry, next]);
+  rememberQuestion(entry, "What was the weather like?");
+  rememberQuestion(next, "What else could you hear behind it?");
+  const response = savedResponse(thread, now);
+  assert.equal(response.kind, "today");
+  assert.doesNotMatch(response.text, /\?/);
+  assert.ok(followUps(thread, now).length > 1);
+});
+
+test("the transient cue cache follows edits and changes to check-in question lines", () => {
+  const entry = note("A great time.", 20);
+  const thread = plant("A page", [entry]);
+  assert.ok(canResurface(thread));
+  entry.body = "A sad song.\nMy guitar.";
+  assert.ok(!canResurface(thread));
+  entry.questions = ["A sad song."];
+  assert.ok(canResurface(thread));
+  entry.questions[0] = "My guitar.";
+  assert.ok(!canResurface(thread));
 });

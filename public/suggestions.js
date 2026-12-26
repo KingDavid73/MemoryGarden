@@ -158,7 +158,7 @@ const quietCues = {
 
 const topicCues = {
   progress: /\b(?:proud|finished (?:my|the|a|building|writing|making|painting|reading)|managed to|finally (?:did|got|finished|built|solved)|got the job|nailed it|figured (?:it|out)|accomplish\w*|achiev\w*|succeeded|completed|milestone|won|promoted|graduated)\b/,
-  delight: /\b(?:happy|happier|happiness|delighted|excited|loved|joy\w*|grateful|thankful|laughed|laughing|smiled|wonderful|amazing|great (?:day|time|night)|best day|enjoyed|thrilled)\b|[😊🥰🎉]/,
+  delight: /\b(?:happy|happier|happiness|delighted|excited|loved|joy\w*|grateful|thankful|laughed|laughing|smiled|wonderful|amazing|great (?:day|time|night)|best day|enjoyed|thrilled)\b|[😊🥰🎉]/u,
   ease: /\b(?:peaceful|calm\w*|relie[fv]\w*|relax\w*|quiet|rested|at ease|unwind\w*|slow morning)\b/,
   decision: /\b(?:decid\w*|decision|choice|torn between|unsure|wondering (?:if|whether)|on the fence|should i|choose)\b/,
   music: /\b(?:song\w*|melody|album|music|piano|guitar|drums|singing|sang|concert|lyrics|playlist)\b/,
@@ -185,16 +185,30 @@ function cueFor(text) {
   return "open";
 }
 
+// Same note can be checked by the save, garden, editor and butterfly. Keep
+// this cache in memory only and invalidate on changes, including in-place edits.
+const entryCues = new WeakMap();
+function entryCue(entry) {
+  const cached = entryCues.get(entry);
+  const questions = Array.isArray(entry.questions) ? JSON.stringify(entry.questions) : "";
+  if (cached && cached.body === entry.body && cached.questions === questions) return cached.cue;
+  const cue = cueFor(answerText(entry));
+  entryCues.set(entry, {body: entry.body, questions, cue});
+  return cue;
+}
+
 function quietThread(thread) {
   return !!thread.keepQuiet || !!quietCues[cueFor(thread.title)] ||
     thread.tags.some(tag => quietCues[cueFor(tag.name)]) ||
-    thread.entries.some(entry => quietCues[cueFor(answerText(entry))]);
+    thread.entries.some(entry => quietCues[entryCue(entry)]);
 }
 
 // A sensitive note anywhere in a plant rules out automatic recall, even when
 // the excerpt itself seems harmless: opening it would show the whole thread.
 function canResurface(thread) {
-  return thread.status !== "removed" && !quietThread(thread);
+  const last = thread.entries.at(-1);
+  return thread.status !== "removed" && !quietThread(thread) &&
+    (!last || shortReply(answerText(last).toLowerCase()) !== "pause");
 }
 
 // Used after a save and when the writer explicitly asks inside a plant.
@@ -427,8 +441,7 @@ function rotate(items, offset) {
 }
 
 function latestCue(thread) {
-  const words = answerText(thread.entries.at(-1));
-  const cue = cueFor(words);
+  const cue = entryCue(thread.entries.at(-1));
   if (quietCues[cue]) return cue;
   const title = thread.title === "A quiet note" ? "" : thread.title;
   const context = cueFor([title, ...thread.tags.map(tag => tag.name)].join(" "));
@@ -446,24 +459,170 @@ function needsQuiet(threads, now = Date.now()) {
       const entry = thread.entries[i];
       const age = today - dayNumber(entry.createdAt);
       if (age < 0 || age > 1) continue;
-      if (thread.keepQuiet || quietCues[cueFor(answerText(entry))] ||
+      if (thread.keepQuiet || quietCues[entryCue(entry)] ||
           quietCues[cueFor(thread.title)] || thread.tags.some(tag => quietCues[cueFor(tag.name)])) return true;
     }
     return false;
   });
 }
 
+// Keep the last question separate from the note. It only has meaning during
+// this visit and never becomes a tag, a journal excerpt or an exported field.
+const answeredPrompts = new WeakMap();
+function rememberQuestion(entry, question) {
+  if (question) answeredPrompts.set(entry, {question, body: entry.body});
+}
+
+function answeredQuestion(entry) {
+  const last = answeredPrompts.get(entry);
+  if (last?.body === entry.body) return last.question;
+  return entry.checkIn && entry.questions?.length === 1 && typeof entry.questions[0] === "string"
+    ? entry.questions[0] : "";
+}
+
+// Specific, hand-written turns outrank broad categories. A common word like
+// "work" in "working on my guitar" shouldn't lead to a question about the office.
+const details = [
+  [/\b(?:guitar|piano|drums|violin|ukulele|chords?|bass guitar)\b/, [
+    "Which few bars would you play again just for the sound of them?",
+    "What would you love to be able to play all the way through?",
+    "Which part feels different under your fingers now?",
+  ]],
+  [/\b(?:paint(?:ing|ed)?|watercolou?rs?|sketch\w*|draw(?:ing)?|drew|canvas)\b/, [
+    "Where does your eye go first when you step back from it?",
+    "Which mark would you keep even if you started again?",
+    "What part looked different once you put it on the page?",
+  ]],
+  [/\b(?:photos?|photograph\w*|camera|portraits?|took a picture)\b/, [
+    "What was just outside the frame?",
+    "What made that the moment to take the picture?",
+    "What would you notice if you cropped in close?",
+  ]],
+  [/\b(?:code|coding|programming|debug\w*|prototype|built an app|website)\b/, [
+    "What’s the first thing you’d want someone to try?",
+    "Which little piece took more thought than it looks like?",
+    "If you left a note for the next time you open the project, what would it say?",
+  ]],
+  [/\b(?:cooked|cooking|bak(?:e|ed|ing)|recipe|soup|bread|pasta|made dinner)\b/, [
+    "What was the first sign it was coming together?",
+    "What would you change if you made it again?",
+    "Which smell would give away what was in the kitchen?",
+  ]],
+  [/\b(?:cat|dog|puppy|kitten|pup|kittens|dogs|cats)\b/, [
+    "What little habit would you recognize anywhere?",
+    "If you could borrow their eyes for a minute, what might you notice?",
+    "Which part would have made a good ten-second video?",
+  ]],
+  [/\b(?:daughter|son|kids?|children|toddler|grandkids?|grandchild)\b/, [
+    "Was there a turn of phrase you’d like to remember exactly?",
+    "What would the story sound like from their side?",
+    "What caught their attention that you might have walked past?",
+  ]],
+  [/\b(?:planted|seedlings?|harvested|watering|sprouted|bloomed|gardening)\b/, [
+    "What’s the smallest change you can see in what’s growing?",
+    "Where would you look first for a sign of new growth?",
+    "What would you want a photo of before the season turns?",
+  ]],
+  [/\b(?:walk(?:ed|ing)?|hike|hiking|trail|stroll\w*)\b/, [
+    "Where did your pace change along the way?",
+    "Which stretch of the route can you still picture?",
+    "What would you point out if we walked it together?",
+  ]],
+  [/\b(?:rain|raining|rainy|thunder|raindrops|drizzle)\b/, [
+    "Was the rain steady, or did the rhythm keep changing?",
+    "What did the rain sound like from where you were?",
+    "What looked different in the rain?",
+  ]],
+  [/\b(?:interview|audition|presentation|first day)\b/, [
+    "What part would you like to feel prepared for?",
+    "What would you want someone there to know about you?",
+    "What’s one thing you’d like to ask them?",
+  ]],
+  [/\b(?:thankful|grateful|appreciat\w*)\b/, [
+    "What made you notice it today in particular?",
+    "What’s the detail you’d put in a thank-you note?",
+    "How did it change the next few minutes of your day?",
+  ]],
+];
+
+// A short answer can make sense only in light of what was asked.
+const continuations = [
+  [/sound|hear|listen|rhythm/, ["What else could you hear behind it?", "If that sound stopped, what would you notice next?"]],
+  [/smell|scent|taste/, ["What’s the first place you picture with it?", "Is there a time of year you associate with it?"]],
+  [/colou?r|light|picture|look|frame|eye|mark/, ["What else was next to it?", "What would someone looking quickly miss?"]],
+  [/^who\b|someone|friend|their|them\b/, ["What’s a small thing they do that’s very much them?", "What would you want to tell them in one sentence?"]],
+  [/^where\b|place|route|room|window/, ["What can you see from there?", "What would tell you where you were with your eyes shut?"]],
+  [/step|begin|start|next time|tomorrow/, ["What would make the first minute easier?", "How will you know when you’ve done enough?"]],
+  [/change|different|compared|shift/, ["When did you first notice the difference?", "Which part, if any, would you keep that way?"]],
+  [/keep|remember|repeat|again/, ["What would you want to keep exactly the same?", "What’s the first detail you’d tell someone else?"]],
+  [/feel|feeling|need|energy/, ["Where did you notice it first?", "Did that stay with you, or did it pass?"]],
+];
+
+function shortReply(words) {
+  const phrase = words.replace(/[’]/g, "'").trim().replace(/[.!?…]+$/, "");
+  if (/^(?:no|nope|nothing|nothing else|stop|skip|not (?:now|today|really)|i'?d rather not|rather not|i don'?t want to (?:talk|write)(?: about it)?|that'?s (?:all|enough)|just listen|no questions|i just (?:need|want) to vent)$/.test(phrase)) return "pause";
+  if (/^(?:maybe|unsure|idk|i don'?t know|(?:i'?m |i am )?not (?:really )?sure|hard to say|no idea)$/.test(phrase)) return "unsure";
+  return "";
+}
+
+function conversationTurns(thread, words, question, seed) {
+  if (shortReply(words) === "unsure") {
+    return ["What’s one thing you can see from where you’re sitting?", "What’s one word that comes close, even if it isn’t quite right?"];
+  }
+  const turns = [];
+  const previous = thread.entries.at(-2);
+  const choice = /\b(?:decided|chose|picked|made up my mind|went with)\b/.test(words);
+  if (previous && !thread.quickPlant && !thread.dailyPlant && !previous.checkIn && !thread.entries.at(-1).checkIn) {
+    const before = answerText(previous).toLowerCase();
+    if (/\b(?:want to|tomorrow|hoping|hope to|plan to|going to|thinking about)\b/.test(before) &&
+        /\b(?:did it|actually did|tried it|started|went ahead|finished|managed to)\b/.test(words) &&
+        !/\b(?:not|never|didn't|haven't|still haven't|can't)\b/.test(words.replace(/’/g, "'"))) {
+      turns.push("How did doing it compare with the way you’d imagined it?", "What got you from thinking about it to trying it?");
+    } else if (choice && /\b(?:decide|choice|unsure|wondering|should i|torn between)\b/.test(before)) {
+      turns.push("What tipped the balance for you?");
+    } else if (/\b(?:learning|practicing|practising|trying to)\b/.test(before) &&
+               /\b(?:easier|better|clicked|figured it out|got it|improved)\b/.test(words)) {
+      turns.push("What can you do now that you couldn’t quite do last time?");
+    }
+  }
+  if (choice && !/\b(?:not|never|haven't|hadn't|hasn't|didn't)\b/.test(words.replace(/’/g, "'"))) {
+    turns.push("How does the choice feel now that you’ve made it?", "What mattered most in the end?");
+  }
+  if (/\b(?:finished|end of|last page|ending)\b/.test(words) && topicCues.stories.test(words)) {
+    turns.push("What stayed with you after the ending?", "What did you think would happen when you first started?");
+  }
+  if (/\b(?:first time|first steps|started walking|first words)\b/.test(words) && topicCues.company.test(words)) {
+    turns.push("What happened in the next few seconds?", "What do you hope you’ll remember about their face?");
+  }
+  if (/\b(?:helped me|felt better|cleared my head|feel better|lifted my spirits)\b/.test(words)) {
+    turns.push("When did you first notice the shift?", "What part of that would you want within reach another day?");
+  }
+  const detail = details.find(([pattern]) => pattern.test(words));
+  if (detail) turns.push(...rotate(detail[1], seed));
+  if (question && words.length <= 90) {
+    const pair = continuations.find(([pattern]) => pattern.test(question.toLowerCase()));
+    if (pair) turns.push(...pair[1]);
+    else if (words.length < 40) turns.push("What made that the first thing that came to mind?");
+  }
+  return turns;
+}
+
 function followUps(thread, now = Date.now()) {
   if (thread.keepQuiet || !thread.entries.length) return [];
+  const entry = thread.entries.at(-1);
+  const words = answerText(entry).trim().toLowerCase();
+  if (shortReply(words) === "pause") return [];
   const cue = latestCue(thread);
   const seed = dayNumber(now) + thread.entries.length;
   const quiet = quietCues[cue] || (quietThread(thread) && !thread.quickPlant && !thread.dailyPlant);
   const questions = rotate(responses[cue].questions, seed);
+  const asked = new Set(thread.entries.slice(-4).map(answeredQuestion));
+  const fresh = pool => [...new Set(pool)].filter(q => !asked.has(q));
   if (quiet) {
     const gentle = rotate(breathingRoom, seed);
-    return quietCues[cue] ? questions.concat(gentle) : gentle;
+    return fresh(quietCues[cue] ? questions.concat(gentle) : gentle);
   }
-  const words = answerText(thread.entries.at(-1)).toLowerCase();
+  const turns = conversationTurns(thread, words, answeredQuestion(entry), seed);
   const topic = Object.keys(topicCues).find(key => key !== cue && topicCues[key].test(words));
   if (topic) questions.splice(1, 0, ...rotate(responses[topic].questions, seed).slice(0, 2));
   if (thread.entries.length > 1 && !thread.quickPlant && !thread.dailyPlant) {
@@ -474,7 +633,21 @@ function followUps(thread, now = Date.now()) {
       "What keeps finding its way back onto this page?",
     ], seed).slice(0, 2));
   }
-  return cue === "open" ? questions : questions.concat(rotate(responses.open.questions, seed));
+  return fresh([...turns, ...questions, ...rotate(responses.open.questions, seed)]);
+}
+
+// Run only on an explicit tap. A draft never enters the saved array or any API.
+function draftQuestions(thread, draft, prompt, now = Date.now()) {
+  if (thread?.keepQuiet) return [];
+  const body = draft.trim();
+  if (!body) {
+    if (thread?.entries.length) return followUps(thread, now);
+    return rotate(writingPrompts, dayNumber(now));
+  }
+  const entry = {body};
+  rememberQuestion(entry, prompt);
+  const context = thread || {title: "", tags: [], entries: []};
+  return followUps({...context, entries: [...context.entries, entry]}, now);
 }
 
 function savedResponse(thread, now = Date.now(), resting = false) {
@@ -483,6 +656,12 @@ function savedResponse(thread, now = Date.now(), resting = false) {
   const cue = thread.keepQuiet ? "open" : latestCue(thread);
   const {replies} = responses[cue];
   const reply = replies[seed % replies.length];
+  const entry = thread.entries.at(-1);
+  const words = answerText(entry).trim().toLowerCase();
+  const style = shortReply(words);
+  if (style === "pause") {
+    return {kind: "pause", text: "We can stop here. Your note is saved.", label: "A different prompt"};
+  }
   if (quietThread(thread)) {
     // A catch-all plant may contain an unrelated difficult note from years ago.
     // Acknowledge today's writing without inviting the writer back into its history.
@@ -491,9 +670,21 @@ function savedResponse(thread, now = Date.now(), resting = false) {
       : "Your note is saved. You can leave it here.";
     return {kind: "pause", text, label: "A different prompt"};
   }
-  if (cue !== "open") {
+  const previous = thread.entries.at(-2);
+  if (previous && answeredQuestion(entry) && answeredQuestion(previous) &&
+      Date.parse(entry.createdAt) - Date.parse(previous.createdAt) < 15 * 60000) {
+    const endings = [
+      "That fills in a little more of the picture. We can leave it here.",
+      "I’ll leave a little quiet after that last line.",
+      "Your notes are here together. No need to wrap them up.",
+    ];
+    return {kind: "today", text: endings[seed % endings.length], label: "Read today’s notes"};
+  }
+  if (cue !== "open" || style || answeredQuestion(entry) || conversationTurns(thread, words, "", seed).length) {
     const question = followUps(thread, now)[0];
-    return {kind: "follow", text: reply + " " + question, question, label: "Keep writing", threadId: thread.id};
+    const lead = style === "unsure" ? "We can leave that open. " :
+      cue !== "open" && responses[cue].questions.includes(question) ? reply + " " : "";
+    return {kind: "follow", text: lead + question, question, label: "Keep writing", threadId: thread.id};
   }
   const reward = resting ? "Your plant is awake again." : [
     "A new seed has taken root.", "Your plant has new leaves.",
@@ -654,7 +845,7 @@ function gardenSuggestions(state, now = Date.now()) {
     const cue = latestCue(recent.thread);
     const questions = followUps(recent.thread, now);
     const question = questions[recent.days === 0 ? 1 : 0];
-    if (cue !== "open" || recent.days === 0) {
+    if (question && (cue !== "open" || recent.days === 0)) {
       nudges.push({kind: "follow", text: question, question, label: "Keep writing", threadId: recent.id});
     }
     // Look for repeated interests across writing days, not repeated words in one note.
@@ -750,7 +941,8 @@ function findNotes(threads, query = "") {
 function discoveries(threads, now = Date.now()) {
   const today = dayNumber(now);
   if (needsQuiet(threads, now)) return rotate(breathingRoom.slice(11, 20), today).map(question => ({question}));
-  const memories = findNotes(threads.filter(canResurface)).filter(({entry}) => dayNumber(entry.createdAt) < today);
+  const memories = findNotes(threads.filter(canResurface)).filter(({entry}) =>
+    dayNumber(entry.createdAt) < today && shortReply(answerText(entry).toLowerCase()) !== "pause");
   const reflections = [
     "What do you see in this moment that you didn’t see then?",
     "What happened next?",
@@ -769,7 +961,7 @@ function discoveries(threads, now = Date.now()) {
   for (let i = 0; i < Math.max(memories.length, fieldNotes.length); i++) {
     if (i < memories.length) {
       const memory = memories[(today + i) % memories.length];
-      const cue = cueFor(answerText(memory.entry));
+      const cue = entryCue(memory.entry);
       const pool = cue !== "open" && i % 2 === 0 ? responses[cue].questions : reflections;
       deck.push({...memory, question: pool[(today + i) % pool.length]});
     }
@@ -781,4 +973,5 @@ function discoveries(threads, now = Date.now()) {
 if (typeof module !== "undefined") module.exports = {
   gardenSuggestions, journalContext, writingPrompts, recentDays, dailyQuestions, checkInTarget, findNotes, discoveries,
   cueFor, answerText, canResurface, followUps, savedResponse, needsQuiet,
+  rememberQuestion, draftQuestions,
 };

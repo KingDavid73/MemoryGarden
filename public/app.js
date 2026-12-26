@@ -84,10 +84,13 @@ const noteBody = document.querySelector("#note-body");
 const noteStatus = document.querySelector("#note-status");
 const notePlant = document.querySelector("#note-plant");
 const notePrompt = document.querySelector("#note-prompt");
+const askNote = document.querySelector("#ask-note");
+const hideNotePrompt = document.querySelector("#hide-note-prompt");
 const searchNotes = document.querySelector("#search-notes");
 const discovery = document.querySelector("#discovery");
 let editing = null;
 let discoveryIndex = 0;
+let discoveryDeck;
 
 async function modelAvailable() {
   if (!online || !navigator.onLine || Date.now() < modelRetryAt) return false;
@@ -280,17 +283,12 @@ function growthLabel(thread) {
   ][growthStage(thread) - 1];
 }
 
+const dateOnly = new Intl.DateTimeFormat(undefined, {month: "long", day: "numeric", year: "numeric"});
+const dateTime = new Intl.DateTimeFormat(undefined, {
+  month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
+});
 function formatDate(value, withTime = false) {
-  const options = withTime
-    ? {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      }
-    : { month: "long", day: "numeric", year: "numeric" };
-  return new Intl.DateTimeFormat(undefined, options).format(new Date(value));
+  return (withTime ? dateTime : dateOnly).format(new Date(value));
 }
 
 function renderGarden() {
@@ -376,8 +374,8 @@ function gardenLight(hour) {
 }
 
 function explore() {
-  const deck = discoveries(state.threads);
-  const {entry, thread, question} = deck[discoveryIndex++ % deck.length];
+  if (!discovery.open || !discoveryDeck) discoveryDeck = discoveries(state.threads);
+  const {entry, thread, question} = discoveryDeck[discoveryIndex++ % discoveryDeck.length];
   const old = thread && (thread.status !== "active" || thread.gardenId !== state.activeGardenId);
   document.querySelector("#discovery-date").textContent = entry ? formatDate(entry.createdAt) : "A field note from Sprig";
   document.querySelector("#discovery-title").textContent = thread?.title || "Pause and notice";
@@ -655,19 +653,45 @@ function renderGrowth(thread) {
   elements.threadGrowthLabel.textContent = growthLabel(thread);
 }
 
-function setEditorPrompt(text) {
-  entryPrompt.textContent = text;
-  entryPrompt.hidden = hidePrompt.hidden = !text;
-  askFollow.textContent = text ? "Another question" : "Ask Sprig";
+function attachQuestions(thread, input, prompt, ask, hide, initial, disabled = false) {
+  let previousDraft;
+  let pool = [];
+  let index = 0;
+  function show(text) {
+    prompt.textContent = text;
+    prompt.hidden = hide.hidden = !text;
+    ask.textContent = text ? "Another question" : "Ask Sprig";
+  }
+  ask.hidden = disabled || !!thread?.keepQuiet;
+  show(ask.hidden ? "" : initial);
+  hide.onclick = () => {
+    show("");
+    previousDraft = undefined;
+    input.focus();
+  };
+  ask.onclick = () => {
+    const draft = input.value.trim();
+    if (draft !== previousDraft) {
+      const current = prompt.textContent;
+      const quiet = !draft && (!thread?.entries.length || thread.quickPlant || thread.dailyPlant) && needsQuiet(state.threads);
+      const choices = quiet ? gardenSuggestions(state).map(item => item.text)
+        : draftQuestions(thread, draft, current);
+      pool = choices.filter(q => q !== current);
+      previousDraft = draft;
+      index = 0;
+    }
+    if (pool.length) show(pool[index++ % pool.length]);
+    else {
+      show("");
+      ask.textContent = "Ask Sprig";
+      input.focus();
+    }
+  };
 }
 
 function setupFollowUps(thread, initialPrompt = "") {
-  setEditorPrompt(initialPrompt);
+  attachQuestions(thread, elements.entryInput, entryPrompt, askFollow, hidePrompt, initialPrompt);
   reflect.hidden = !online || !thread.entries.length || !!thread.keepQuiet;
-  const questions = followUps(thread).filter(q => q !== initialPrompt);
-  askFollow.hidden = !questions.length;
-  let index = 0;
-  askFollow.onclick = () => setEditorPrompt(questions[index++ % questions.length]);
 }
 
 async function changeRecall() {
@@ -775,9 +799,13 @@ function showNoteEditor(value, prompt = "") {
   document.querySelector("#note-date").textContent = formatDate(editing?.entry.createdAt || Date.now());
   document.querySelector("#note-target").hidden = !!editing;
   document.querySelector("#save-note").textContent = editing ? "Save changes" : "Save note";
-  notePrompt.hidden = !prompt;
-  notePrompt.textContent = prompt;
   noteBody.value = value;
+  function refreshQuestions(initial) {
+    attachQuestions(activeThreads().find(t => t.id === notePlant.value),
+      noteBody, notePrompt, askNote, hideNotePrompt, initial, !!editing);
+  }
+  refreshQuestions(prompt);
+  notePlant.onchange = () => refreshQuestions("");
   noteStatus.textContent = editing ? "Keeps the original date" : "Saves on this device";
   noteDialog.showModal();
   noteBody.focus();
@@ -900,6 +928,7 @@ async function saveNote(thread, body, dialog, status, questions = []) {
   const entry = { id: uid("entry"), createdAt: now, body };
   const checkIn = questions.length > 0;
   if (checkIn) Object.assign(entry, { checkIn, questions });
+  else if (!thread.keepQuiet) rememberQuestion(entry, (dialog === noteDialog ? notePrompt : entryPrompt).textContent);
   if (planting) state.threads.push(thread);
   thread.entries.push(entry);
   thread.updatedAt = now;
@@ -1301,13 +1330,10 @@ async function importJournal(event) {
 
 function bindEvents() {
   keepQuiet.onchange = changeRecall;
-  hidePrompt.onclick = () => {
-    setEditorPrompt("");
-    elements.entryInput.focus();
-  };
   document.querySelector("#quick-note").onclick = () => quickNote();
   document.querySelector("#visitor").onclick = explore;
   document.querySelector("#wander").onclick = explore;
+  discovery.onclose = () => { discoveryDeck = null; };
   searchNotes.oninput = searchJournal;
   noteForm.onsubmit = submitNote;
   noteDialog.oncancel = event => {
